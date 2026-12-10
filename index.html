@@ -251,6 +251,9 @@ body:not(.still) .scene.has-answer .answer{animation:v4-rise .35s ease both}}
 @media(min-width:801px) and (max-height:820px){.scene .v6-nav{margin-top:0}.scene .v6-exploration{margin-top:8px}.scene.orientation[data-orientation-state="stat"] .orientation-number{font-size:clamp(39px,4.7vw,65px)}.scene.orientation[data-orientation-state="stat"] .orientation-intro{margin-bottom:6px}.scene.orientation[data-orientation-state="stat"] .orientation-meaning,.scene.orientation[data-orientation-state="stat"] .orientation-context,.scene.orientation[data-orientation-state="stat"] .orientation-interpretation{margin-bottom:8px}}
 @media(max-width:800px){.scene .v6-nav{order:10;column-gap:14px;margin-top:6px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.scene .v6-nav button{min-height:40px;font-size:14px}.scene .v6-exploration{margin-top:8px}.intro .v6-nav{order:0}.scene.orientation[data-orientation-state="stat"] .answer{max-width:100%}.scene.orientation[data-orientation-state="stat"] .orientation-meaning{font-size:16px}}
 
+
+/* Sur ordinateur, les retours multiples partagent une ligne lorsque la place le permet. */
+@media(min-width:801px){.scene .v6-nav .v6-back{flex-direction:row;flex-wrap:wrap;align-items:flex-start;justify-content:flex-start;gap:4px 18px}}
 </style></head>
 <body><div id="app"><img class="photo" id="photo" alt="" src="photos/intro.webp"><img class="photo-reveal" id="reveal" alt=""><div class="shade"></div>
 <header><button class="brand" id="home" aria-label="Ce qu’on nous apprend — revenir à l’introduction">CE QU’ON NOUS APPREND</button></header>
