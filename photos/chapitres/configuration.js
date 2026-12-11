@@ -11,7 +11,7 @@ const chapterPhotography = [
   {"chapter":5,"file":"photos/chapitres/05-adolescence.jpg","position":"center 48%","mobilePosition":"center","filter":"grayscale(1)","shade":0.49,"credit":"Clara Dickieson — Unsplash","creditUrl":""},
   {"chapter":6,"file":"photos/chapitres/06-se-projeter.jpg?v=0b1bf1a","position":"50% 65%","mobilePosition":"50% 50%","filter":"none","shade":0.58,"credit":"Zuoranyi — Unsplash","creditUrl":"https://unsplash.com/photos/four-girls-in-school-uniforms-stand-together-outside-lbVhKPYliaU"},
   {"chapter":7,"file":"photos/chapitres/07-le-travail.jpg","position":"50% 50%","mobilePosition":"center","filter":"grayscale(.8) brightness(.8)","shade":0.49,"credit":"Gryffyn M. — Unsplash","creditUrl":""},
-  {"chapter":8,"file":"photos/chapitres/08-vivre-ensemble.webp","position":"65% 50%","mobilePosition":"center","filter":"grayscale(1)","shade":0.49,"credit":"Photographie fournie — auteur et droits à confirmer","creditUrl":""},
+  {"chapter":8,"file":"photos/chapitres/08-vivre-ensemble.jpg?v=3531159","position":"50% 50%","mobilePosition":"52% 50%","filter":"none","shade":0.54,"credit":"aumgraphy — Pexels (d’après le nom du fichier fourni)","creditUrl":"https://www.pexels.com/photo/38606526/"},
   {"chapter":9,"file":"photos/chapitres/09-transmettre.jpg","position":"center 51%","mobilePosition":"center","filter":"grayscale(1)","shade":0.43,"credit":"Charles Deluvio — Unsplash","creditUrl":""},
   {"chapter":10,"file":"photos/chapitres/10-conclusion.jpg","position":"50% 50%","mobilePosition":"center","filter":"grayscale(.3)","shade":0.49,"credit":"Clara Dickieson — Unsplash","creditUrl":""}
 ];
