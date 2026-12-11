@@ -281,6 +281,16 @@ body.still #opening.narrative-interlude .opening-title{visibility:hidden}
 #opening.chapter-signature .skip-opening{display:none}
 #opening.chapter-signature .opening-title,#opening.chapter-signature .opening-title:after{animation-duration:1.9s}
 
+
+/* Second temps du générique initial uniquement. Aucun effet sur les interludes. */
+#opening.initial-opening .opening-subject{position:absolute;top:50%;left:8vw;right:8vw;transform:translateY(-50%);margin:0;text-align:center;font-family:var(--font);font-size:clamp(30px,5.2vw,80px);font-weight:400;line-height:1.12;letter-spacing:-.06em;color:var(--white);text-wrap:balance;animation:initial-subject-appear .75s ease both}
+#opening.initial-opening .opening-subject .subject-word{display:inline-block}
+#opening.initial-opening .opening-subject.is-dissolving .subject-word{animation:initial-subject-dissolve .95s ease-in both;animation-delay:calc(var(--subject-index)*.14s)}
+#opening.initial-opening .opening-subject.is-leaving{animation:initial-subject-vanish .65s ease both}
+@keyframes initial-subject-appear{from{opacity:0}to{opacity:1}}
+@keyframes initial-subject-dissolve{from{opacity:1;filter:blur(0)}to{opacity:0;filter:blur(8px)}}
+@keyframes initial-subject-vanish{from{opacity:1}to{opacity:0}}
+
 </style><link rel="stylesheet" href="mental-load.css?v=58a6fb4"></head>
 <body><div id="app"><img class="photo" id="photo" alt="" src="photos/intro.jpg"><img class="photo-reveal" id="reveal" alt=""><div class="shade"></div>
 <header><button class="brand" id="home" aria-label="Ce qu’on nous apprend — revenir à l’introduction">CE QU’ON NOUS APPREND</button></header>
@@ -406,8 +416,28 @@ function transmit(c){return '<div class="scene transmit">'+copy(c)+'<div class="
 function ending(c){const ep=epilogue[endingStep],pair=phrasePairs[phraseStep];return '<div class="scene ending"><div class="copy"><p class="kicker">Épilogue · '+esc(ep.label)+'</p><h1 id="title" tabindex="-1">'+esc(ep.title)+'</h1><h2 class="sub">'+esc(ep.sub)+'</h2><p class="lead">'+esc(ep.body)+'</p>'+(endingStep===2?'<div class="phrase-pair" aria-live="polite"><span class="phrase-old">« '+esc(pair[0])+' »</span><span class="phrase-new">« '+esc(pair[1])+' »</span><button class="link" data-turn-phrase>Une autre façon de dire ('+(phraseStep+1)+' / 3) +</button></div><p class="question">Et si, la prochaine fois, nous questionnions ce que nous transmettons ?</p>':'')+'<div class="epilogue-actions">'+(endingStep>0?'<button class="link" data-end-prev>← Revenir</button>':'')+(endingStep<2?'<button class="continue" data-next>'+esc(ep.cta)+' →</button>':'<button class="continue" data-restart>Revoir le parcours ↶</button><button class="link" data-sources>Toutes les sources +</button><button class="link" data-about>À propos du projet +</button>')+'</div></div></div>'}
 function setEnding(n){if(n<0||n>2)return;endingStep=n;phraseStep=0;render(true);cue('turn')}
 function turnPhrase(){phraseStep=(phraseStep+1)%phrasePairs.length;const pair=phrasePairs[phraseStep];$('.phrase-old').textContent='« '+pair[0]+' »';$('.phrase-new').textContent='« '+pair[1]+' »';$('[data-turn-phrase]').textContent='Une autre façon de dire ('+(phraseStep+1)+' / 3) +';cue('reveal')}
-function openingDone(){if(!openingActive)return;openingActive=false;clearTimeout(openingTimer);$('#opening').hidden=true;app.inert=false;$('#title')?.focus({preventScroll:true})}
-function openSequence(){if(page!==0||motion)return;openingActive=true;app.inert=true;$('#opening').hidden=false;$('#skip-opening').focus();openingTimer=setTimeout(openingDone,3500)}
+function openingDone(){if(!openingActive)return;openingActive=false;clearTimeout(openingTimer);const screen=$('#opening');screen.hidden=true;screen.classList.remove('initial-opening');screen.querySelector('.opening-subject')?.remove();app.inert=false;$('#title')?.focus({preventScroll:true})}
+function openSequence(){if(page!==0||motion||matchMedia('(prefers-reduced-motion: reduce)').matches)return;openingActive=true;app.inert=true;const screen=$('#opening');screen.classList.add('initial-opening');screen.hidden=false;$('#skip-opening').focus();openingTimer=setTimeout(showOpeningSubject,3500)}
+function showOpeningSubject(){
+ if(!openingActive)return;
+ const screen=$('#opening'),subject=document.createElement('p');
+ subject.className='opening-subject';subject.setAttribute('role','status');
+ subject.append(document.createTextNode('Un webdocumentaire sur les '));
+ ['stéréotypes','de','genre'].forEach((word,index)=>{
+  if(index)subject.append(document.createTextNode(' '));
+  const span=document.createElement('span');span.className='subject-word';span.textContent=word;span.style.setProperty('--subject-index',index);subject.append(span);
+ });
+ screen.append(subject);
+ openingTimer=setTimeout(()=>{
+  if(!openingActive)return;
+  subject.classList.add('is-dissolving');
+  openingTimer=setTimeout(()=>{
+   if(!openingActive)return;
+   subject.classList.add('is-leaving');
+   openingTimer=setTimeout(openingDone,650);
+  },1300);
+ },2800);
+}
 
 
 /* V6 — composant de navigation partagé. Les boutons existants conservent leurs actions. */
