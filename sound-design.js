@@ -1,14 +1,14 @@
 /* Une seule piste atmosphérique, diffusée sans attendre le décodage complet. */
 window.SoundDesign=(()=>{
  'use strict';
- const key='ce-qu-on-nous-apprend:son';
- const FILE='assets/audio/ambiance.mp3?v=84cc2e76';
+ const key='ce-qu-on-nous-apprend:ambiance:v1';
+ const FILE=new URL('assets/audio/ambiance.mp3',document.baseURI).href;
  const LEVEL={opening:.50,chapter:.25,ending:[.16,.075,0]};
  const preference=()=>{try{return localStorage.getItem(key)!=='off'}catch(_){return true}};
  let enabled=preference(),phase='chapter',index=0,endingStep=0;
  let media=false,hidden=document.hidden,frame=0,lastTarget=null,pending=null;
- const audio=new Audio();
- audio.preload='auto';audio.loop=true;audio.volume=0;audio.src=FILE;
+ const audio=document.createElement('audio');
+ audio.id='ambiance-audio';audio.hidden=true;audio.preload='auto';audio.loop=true;audio.volume=.01;audio.src=FILE;document.body.appendChild(audio);
  const wanted=()=>!enabled||media||hidden?0:phase==='opening'?LEVEL.opening:index===9?LEVEL.ending[endingStep]:LEVEL.chapter;
  function fade(seconds){
   const target=wanted();
@@ -25,15 +25,17 @@ window.SoundDesign=(()=>{
   frame=requestAnimationFrame(tick);
  }
  function fadeForPhase(){return phase==='opening'?2.8:index===9?(endingStep===2?7:4):2.5}
+ function status(message){const b=document.getElementById('sound');if(b)b.title=message;}
  function unlock(){
   if(!enabled)return;
-  if(!audio.paused||pending)return;
+  if(!audio.paused)return;
+  if(pending&&!navigator.userActivation?.isActive)return;
   // Call play directly inside the trusted click/touch/keyboard event.
   if(audio.error){audio.load()}
   try{
    const p=audio.play();
    pending=p||null;
-   if(p)p.then(()=>{pending=null;lastTarget=null;fade(fadeForPhase())}).catch(()=>{pending=null});
+   if(p)p.then(()=>{pending=null;lastTarget=null;fade(fadeForPhase());status('Désactiver le son — ambiance en cours')}).catch(err=>{pending=null;if(enabled)status('Cliquer pour activer le son — '+(err.name==='NotAllowedError'?'lecture automatique bloquée':err.name||'lecture indisponible'));});
    else{lastTarget=null;fade(fadeForPhase())}
   }catch(_){pending=null}
  }
@@ -42,7 +44,7 @@ window.SoundDesign=(()=>{
   try{localStorage.setItem(key,enabled?'on':'off')}catch(_){}
   if(enabled){unlock();fade(.9)}else fade(.15);
  }
- function opening(){phase='opening';fade(2.8);unlock()}
+ function opening(){phase='opening';fade(2.8)}
  function chapter(i,step=0){
   phase='chapter';index=i;endingStep=Number.isInteger(step)?Math.max(0,Math.min(2,step)):0;
   fade(fadeForPhase());
@@ -57,9 +59,9 @@ window.SoundDesign=(()=>{
   else{fade(1.6);unlock()}
  });
  audio.addEventListener('playing',()=>{lastTarget=null;fade(fadeForPhase())});
- audio.addEventListener('error',()=>{pending=null;console.warn('Ambiance audio indisponible',audio.error)});
+ audio.addEventListener('error',()=>{pending=null;status('Fichier audio indisponible — cliquer pour réessayer');console.warn('Ambiance audio indisponible',audio.error)});
  const silent=()=>{};
- return {preference,setEnabled,unlock,opening,chapter,media:setMedia,
+ return {preference,setEnabled,unlock,opening,chapter,media:setMedia,isPlaying:()=>!audio.paused&&!audio.ended,
   bridge:silent,reading:silent,wave:silent,silence:silent,signature:silent,
   voice:silent,cue:silent,hover:silent,leaveHover:silent,color:silent,
   mentalOpen:silent,mentalProgress:silent,mentalClose:silent};
