@@ -272,6 +272,15 @@ body:not(.still) .scene.has-answer .answer{animation:v4-rise .35s ease both}}
 body.still #opening.narrative-interlude .opening-title{visibility:hidden}
 @media(prefers-reduced-motion:reduce){#opening.narrative-interlude .opening-title{visibility:hidden}#opening.narrative-interlude .interlude-phrase,#opening.narrative-interlude.interlude-leaving{animation:none!important}}
 
+
+/* Signature typographique entre chapitres : la photographie du récit reste en place. */
+#app.chapter-signature-active>header,#app.chapter-signature-active>main,#app.chapter-signature-active>footer,#app.chapter-signature-active>.arrow{visibility:hidden}
+#app.chapter-signature-active>.photo,#app.chapter-signature-active>.photo-reveal{transition:none}
+#opening.chapter-signature{background:transparent}
+#opening.chapter-signature:before{background:transparent}
+#opening.chapter-signature .skip-opening{display:none}
+#opening.chapter-signature .opening-title,#opening.chapter-signature .opening-title:after{animation-duration:1.9s}
+
 </style><link rel="stylesheet" href="mental-load.css?v=58a6fb4"></head>
 <body><div id="app"><img class="photo" id="photo" alt="" src="photos/intro.jpg"><img class="photo-reveal" id="reveal" alt=""><div class="shade"></div>
 <header><button class="brand" id="home" aria-label="Ce qu’on nous apprend — revenir à l’introduction">CE QU’ON NOUS APPREND</button></header>
@@ -474,7 +483,45 @@ function endNarrativeInterlude(){
  app.inert=state.wasInert;$('#title')?.focus({preventScroll:true});
 }
 
-function go(n,focus=true,skipInterlude=false){if(n<0||n>=chapters.length)return;if(narrativeInterlude&&!skipInterlude)return;if(page===0&&n===1&&!skipInterlude){startNarrativeInterlude();return;}lastTrigger=null;if(dlg.open)dlg.close();stopVoice();page=n;endingStep=0;phraseStep=0;render(focus);cue('turn')}
+
+/* Réemploi du générique original, sans ajout de chapitre ni modification du récit. */
+let chapterSignature=null;
+function startChapterSignature(destination){
+ if(chapterSignature||narrativeInterlude||openingActive)return;
+ if(dlg.open)dlg.close();
+ stopMedia();stopVoice();
+ const screen=$('#opening');
+ const state={screen,destination,timer:0,wasInert:app.inert,label:screen.getAttribute('aria-label'),tabindex:screen.getAttribute('tabindex'),scene:app.dataset.scene,photo:photo.getAttribute('src'),reveal:reveal.getAttribute('src'),looking:app.classList.contains('looking'),colorFixed:app.classList.contains('color-fixed')};
+ chapterSignature=state;
+ // Display the actual destination background using its existing CSS, not a second copy.
+ app.classList.add('chapter-signature-active');app.inert=true;
+ app.dataset.scene=String(destination);app.classList.remove('looking','color-fixed');
+ const url='photos/'+photos[destination];photo.src=url;reveal.src=url;
+ screen.classList.add('chapter-signature');screen.setAttribute('aria-label','Transition vers '+chapters[destination].label);screen.tabIndex=-1;
+ screen.hidden=false;screen.focus({preventScroll:true});
+ state.timer=setTimeout(()=>finishChapterSignature(true),1900);
+}
+function finishChapterSignature(advance){
+ const state=chapterSignature;if(!state)return;
+ clearTimeout(state.timer);chapterSignature=null;
+ const {screen,destination}=state;
+ if(advance){
+  // The destination scene enters with its existing animation, over the same image.
+  go(destination,false,true);
+ }else{
+  app.dataset.scene=state.scene;
+  if(state.photo===null)photo.removeAttribute('src');else photo.setAttribute('src',state.photo);
+  if(state.reveal===null)reveal.removeAttribute('src');else reveal.setAttribute('src',state.reveal);
+  app.classList.toggle('looking',state.looking);app.classList.toggle('color-fixed',state.colorFixed);
+ }
+ screen.hidden=true;screen.classList.remove('chapter-signature');
+ if(state.label===null)screen.removeAttribute('aria-label');else screen.setAttribute('aria-label',state.label);
+ if(state.tabindex===null)screen.removeAttribute('tabindex');else screen.setAttribute('tabindex',state.tabindex);
+ app.classList.remove('chapter-signature-active');app.inert=state.wasInert;
+ $('#title')?.focus({preventScroll:true});
+}
+
+function go(n,focus=true,skipInterlude=false){if(n<0||n>=chapters.length)return;if(narrativeInterlude&&!skipInterlude)return;if(page===0&&n===1&&!skipInterlude){startNarrativeInterlude();return;}if(chapterSignature&&!skipInterlude)return;if(page>=1&&n===page+1&&!skipInterlude&&!motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches){startChapterSignature(n);return;}lastTrigger=null;if(dlg.open)dlg.close();stopVoice();page=n;endingStep=0;phraseStep=0;render(focus);cue('turn')}
 function next(){stopMedia();if(openingActive){openingDone();return}if(page===9){if(endingStep<2)setEnding(endingStep+1);return}if(transitionFrom!==null){const dest=transitionFrom+1;transitionFrom=null;go(dest);return}if(bridges[page]){transitionFrom=page;stopVoice();const dest=page+1;photo.src='photos/'+photos[dest];reveal.src=photo.src;app.dataset.scene=String(dest);main.innerHTML='<div class="scene transition"><div class="copy"><p class="kicker">'+esc(chapters[page].label)+' → '+esc(chapters[dest].label)+'</p><h1 id="title" tabindex="-1">'+esc(bridges[page])+'</h1><div class="links"><button class="continue" data-next>Poursuivre l’histoire →</button><button class="link" data-back-transition>← Revenir à la scène</button></div></div></div>';normalizeNavigation(main.querySelector('.scene'));main.scrollTop=0;$('#title').focus({preventScroll:true});cue('turn');return}go(page+1)}
 function previous(){if(openingActive){openingDone();return}if(page===9&&endingStep>0){setEnding(endingStep-1);return}if(transitionFrom!==null){render(true);return}go(page-1)}
 function beginAnswer(markup){stopMedia();stopVoice();const a=$('#answer'),scene=main.querySelector('.scene');if(!a||!scene)return;scene.classList.add('has-answer');a.innerHTML=markup+'<div class="reveal-actions"><button class="link" data-return>← Revenir à la scène</button><button class="continue" data-next>'+esc(transitions[page])+' →</button></div>';normalizeNavigation(scene,true);main.scrollTop=0;const title=a.querySelector('h3');if(title){title.tabIndex=-1;title.focus({preventScroll:true})}cue('reveal')}
@@ -502,7 +549,7 @@ app.addEventListener('pointermove',e=>{if(page!==4||e.pointerType==='touch'||mot
 app.addEventListener('pointerleave',()=>{if(!app.classList.contains('color-fixed'))app.classList.remove('looking')});
 $('#skip-opening').onclick=openingDone;$('#home').onclick=()=>go(0);$('#prev').onclick=previous;$('#next').onclick=next;$('#sources').onclick=bibliography;$('#close').onclick=()=>dlg.close();$('#motion').onclick=()=>{motion=!motion;updateMotion()};$('#sound').onclick=()=>{sound=!sound;$('#sound').setAttribute('aria-pressed',String(sound));$('#sound').textContent=sound?'♪':'♪̸';$('#sound').setAttribute('aria-label',sound?'Désactiver le son':'Activer le son');$('#sound').title=sound?'Désactiver le son':'Activer le son';if(sound)cue('turn');else stopVoice()};$('#toc').onclick=()=>openDialog('Le fil de l’histoire','<nav class="toc" aria-label="Chapitres">'+chapters.map((c,i)=>'<button data-go="'+i+'" '+(i===page?'aria-current="step"':'')+'>'+String(i+1).padStart(2,'0')+' — '+esc(c.label)+' →</button>').join('')+'</nav>');
 dlg.addEventListener('close',()=>{stopVoice();if(lastFocus?.isConnected)lastFocus.focus({preventScroll:true})});
-document.addEventListener('keydown',e=>{if(narrativeInterlude){if(['ArrowLeft','ArrowRight','Escape','Tab',' ','PageUp','PageDown','Home','End','ArrowUp','ArrowDown'].includes(e.key))e.preventDefault();if(e.key==='Escape'||e.key==='ArrowLeft')endNarrativeInterlude();return}if(openingActive){if(e.key==='Escape'||e.key==='ArrowRight'){e.preventDefault();openingDone()}else if(e.key==='Tab'){e.preventDefault();$('#skip-opening').focus()}return}if(dlg.open||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='Escape'){if(transitionFrom!==null)render(true);else if(main.querySelector('.scene.has-answer'))returnScene();return}if(e.key==='ArrowRight'){e.preventDefault();next()}else if(e.key==='ArrowLeft'){e.preventDefault();previous()}});
+document.addEventListener('keydown',e=>{if(chapterSignature){if(['ArrowLeft','ArrowRight','Escape','Tab',' ','PageUp','PageDown','Home','End','ArrowUp','ArrowDown'].includes(e.key))e.preventDefault();if(e.key==='Escape'||e.key==='ArrowLeft')finishChapterSignature(false);return}if(narrativeInterlude){if(['ArrowLeft','ArrowRight','Escape','Tab',' ','PageUp','PageDown','Home','End','ArrowUp','ArrowDown'].includes(e.key))e.preventDefault();if(e.key==='Escape'||e.key==='ArrowLeft')endNarrativeInterlude();return}if(openingActive){if(e.key==='Escape'||e.key==='ArrowRight'){e.preventDefault();openingDone()}else if(e.key==='Tab'){e.preventDefault();$('#skip-opening').focus()}return}if(dlg.open||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='Escape'){if(transitionFrom!==null)render(true);else if(main.querySelector('.scene.has-answer'))returnScene();return}if(e.key==='ArrowRight'){e.preventDefault();next()}else if(e.key==='ArrowLeft'){e.preventDefault();previous()}});
 for(const p of new Set(photos)){const im=new Image();im.src='photos/'+p}
 updateMotion();const entryHash=location.hash;let initial=Number(entryHash.replace('#chapitre-',''))-1;page=Number.isInteger(initial)&&initial>=0&&initial<chapters.length?initial:0;render(false);if(!entryHash||entryHash==='#chapitre-1')openSequence();
 </script><script src="mental-load.js"></script></body></html>
