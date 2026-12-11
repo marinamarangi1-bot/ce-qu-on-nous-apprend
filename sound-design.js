@@ -1,166 +1,132 @@
-/* Identité sonore originale, synthétisée localement. Aucun média externe.
-   Le moteur ne modifie ni le DOM du récit ni ses animations. */
+/* Identité sonore — exclusivement des enregistrements physiques.
+   Aucune synthèse, aucune boucle, aucun bruitage de clic ni de survol.
+   Les hooks du récit pilotent uniquement la lecture de fichiers WAV locaux. */
 window.SoundDesign=(()=>{
  'use strict';
  const key='ce-qu-on-nous-apprend:son';
  const preference=()=>{try{return localStorage.getItem(key)==='on'}catch(_){return false}};
- let enabled=preference(),ctx=null,master=null,bus=null,group=null,state={kind:'chapter',index:0,at:0},media=false,voice=false,hidden=document.hidden,resuming=null,lastCue=-Infinity,lastHover=-Infinity;
- const buffers=new Map();
- const clock=()=>performance.now()/1000;
- const clamp=x=>Math.max(0,Math.min(1,x));
- const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
- const ramp=(p,v,seconds=.25)=>{if(!ctx||!p)return;const t=ctx.currentTime;try{if(p.cancelAndHoldAtTime)p.cancelAndHoldAtTime(t);else{p.cancelScheduledValues(t);p.setValueAtTime(p.value,t)}p.linearRampToValueAtTime(v,t+seconds)}catch(_){}};
- const audible=()=>enabled&&!media&&!voice&&!hidden;
- function gate(){if(master)ramp(master.gain,audible()?.76:0,audible()?.35:.16)}
- function makeContext(){
+ let enabled=preference(),ctx=null,master=null,resumePending=null,state={kind:'chapter',index:0,at:0},token=0,media=false,voice=false,hidden=document.hidden,serial=0,mentalProgressValue=0,mentalBand=-1,mentalLast=-Infinity;
+ const active=new Set(),downloads=new Map(),decoded=new Map();
+ const root='assets/audio/',now=()=>performance.now()/1000,clamp=x=>Math.max(0,Math.min(1,x));
+ const files={
+  fine:{file:'trait-feutre-fin.wav',duration:.620,peak:.2109,gain:.39},
+  thick:{file:'trait-feutre-large.wav',duration:.490,peak:.1399,gain:.47},
+  pencil:{file:'trait-crayon.wav',duration:.830,peak:.0493,gain:.78},
+  paper:{file:'papier.wav',duration:.980,peak:.2942,gain:.105},
+  fabric:{file:'tissu.wav',duration:1.832,peak:.3638,gain:.085},
+  fabric2:{file:'tissu-2.wav',duration:.976,peak:.3821,gain:.075},
+  dish:{file:'vaisselle.wav',duration:1.773,peak:.8805,gain:.038},
+  dish2:{file:'vaisselle-2.wav',duration:.735,peak:.5717,gain:.050},
+  page:{file:'page.wav',duration:3.282,peak:.241,gain:.085}
+ };
+ function eligible(){return enabled&&!media&&!voice&&!hidden}
+ function request(name){
+  if(downloads.has(name))return downloads.get(name);
+  const p=fetch(root+files[name].file,{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('audio '+r.status);return r.arrayBuffer()}).then(b=>{if(b.byteLength<44)throw Error('empty WAV');return b}).catch(()=>{downloads.delete(name);return null});
+  downloads.set(name,p);return p;
+ }
+ // Downloading the short files is not playback: no AudioContext before opt-in.
+ for(const n of ['fine','thick','pencil'])request(n);
+ function context(){
   if(ctx)return true;
   const C=window.AudioContext||window.webkitAudioContext;if(!C)return false;
-  try{ctx=new C();master=ctx.createGain();master.gain.value=0;bus=ctx.createDynamicsCompressor();bus.threshold.value=-22;bus.knee.value=18;bus.ratio.value=3;bus.attack.value=.012;bus.release.value=.28;master.connect(bus);bus.connect(ctx.destination);return true}catch(_){ctx=null;return false}
+  try{ctx=new C();master=ctx.createGain();master.gain.value=.78;master.connect(ctx.destination);return true}catch(_){ctx=null;return false}
  }
- function unlock(){
-  if(!enabled||!makeContext())return;
-  if(ctx.state==='running'){gate();if(!group)activate();return}
-  try{resuming=Promise.resolve(ctx.resume()).then(()=>{resuming=null;if(ctx.state==='running'&&enabled){gate();if(!group)activate()}}).catch(()=>{resuming=null})}catch(_){resuming=null}
+ async function getBuffer(name){
+  if(!ctx)return null;
+  if(decoded.has(name))return decoded.get(name);
+  const p=request(name).then(b=>b?ctx.decodeAudioData(b.slice(0)):null).catch(()=>null);
+  decoded.set(name,p);const b=await p;if(!b)decoded.delete(name);return b;
  }
- function buffer(type){
-  if(buffers.has(type))return buffers.get(type);
-  const rate=22050,n=rate*8,buf=ctx.createBuffer(1,n,rate),data=buf.getChannelData(0);
-  let seed=type.split('').reduce((a,c)=>((a*33)^c.charCodeAt(0))>>>0,2166136261),slow=0,mid=0,prev=0;
-  const noise=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/2147483648-1};
-  const events={cloth:[.65,2.1,4.35,6.1],porcelain:[.9,3.25,5.45,7],mechanical:[.5,1.9,3.3,4.7,6.1,7.5],reminder:[1.2,3.8,6.7],room:[1.4,4.2,6.8]}[type]||[];
-  let event=0;
-  for(let i=0;i<n;i++){
-   const t=i/rate,w=noise();slow=.988*slow+.012*w;mid=.82*mid+.18*w;const high=w-prev;prev=w;
-   while(event+1<events.length&&t>=events[event+1])event++;
-   const d=events.length?t-events[event]:-1;
-   let y=0;
-   if(type==='air')y=(slow*2.9+mid*.28)*(.67+.24*Math.sin(t*1.1)+.09*Math.sin(t*2.7));
-   else if(type==='murmur')y=(slow*2.5+mid*.48)*(.48+.23*Math.sin(t*3.1)+.21*Math.sin(t*4.6+.7));
-   else if(type==='cloth'){const e=d>=0&&d<.8?Math.sin(Math.PI*d/.8)*Math.exp(-d*1.5):0;y=(mid*.45+high*.12)*e+(slow*.6);}
-   else if(type==='porcelain'){const e=d>=0&&d<.45?Math.exp(-d*14)*(1-Math.exp(-d*160)):0;y=e*(.25*Math.sin(2*Math.PI*746*d)+.13*Math.sin(2*Math.PI*1193*d)+.14*mid);}
-   else if(type==='mechanical'){const e=d>=0&&d<.62?Math.exp(-d*7)*(1-Math.exp(-d*100)):0;y=e*(.2*Math.sin(2*Math.PI*86*d)+.18*mid)+slow*.6;}
-   else if(type==='reminder'){const e=d>=0&&d<.32?Math.exp(-d*16)*(1-Math.exp(-d*100)):0;y=e*(.20*Math.sin(2*Math.PI*431*d)+.10*Math.sin(2*Math.PI*639*d)+mid*.12);}
-   else {const e=d>=0&&d<.75?Math.sin(Math.PI*d/.75):0;y=(slow*2+mid*.2)*(.62+.25*e);}
-   data[i]=Math.max(-.75,Math.min(.75,y))*Math.min(1,t/.16,(8-t)/.16);
-  }
-  buffers.set(type,buf);return buf;
+ function prepare(){if(!ctx)return;for(const n of Object.keys(files))getBuffer(n)}
+ function release(item){
+  active.delete(item);
+  try{item.source.disconnect();item.gain.disconnect()}catch(_){}
  }
- function makeGroup(){
-  const gain=ctx.createGain();gain.gain.value=0;gain.connect(master);
-  return {gain,sources:[],nodes:[],layers:[],kind:state.kind,index:state.index};
+ function stopItem(item,fade=.08){
+  if(item.stopping)return;item.stopping=true;
+  const t=ctx.currentTime,p=item.gain.gain;
+  try{if(p.cancelAndHoldAtTime)p.cancelAndHoldAtTime(t);else{p.cancelScheduledValues(t);p.setValueAtTime(p.value,t)}p.linearRampToValueAtTime(0,t+fade);item.source.stop(t+fade+.012)}catch(_){release(item)}
  }
- function layer(g,type,freq,volume,pan=0,rate=1,offset=null,loop=true){
-  const source=ctx.createBufferSource(),f=ctx.createBiquadFilter(),v=ctx.createGain(),p=ctx.createStereoPanner?ctx.createStereoPanner():ctx.createGain();
-  source.buffer=buffer(type);source.loop=loop;source.playbackRate.value=rate;f.type='lowpass';f.frequency.value=freq;f.Q.value=.4;v.gain.value=volume;if(p.pan)p.pan.value=pan;
-  source.connect(f);f.connect(v);v.connect(p);p.connect(g.gain);source.start(ctx.currentTime,offset===null?Math.max(0,Math.min(7.7,(g.layers.length*1.39)%8)):offset);
-  const item={source,f,v,p};g.sources.push(source);g.nodes.push(f,v,p);g.layers.push(item);return item;
- }
- function tone(g,hz,vol){
-  const o=ctx.createOscillator(),v=ctx.createGain();o.type='sine';o.frequency.value=hz;v.gain.value=vol;o.connect(v);v.connect(g.gain);o.start();g.sources.push(o);g.nodes.push(v);return v.gain;
- }
- function dispose(g,fade=.4){
-  if(!g||!ctx)return;ramp(g.gain.gain,0,fade);
-  for(const s of g.sources){try{s.stop(ctx.currentTime+fade+.03)}catch(_){}}
-  setTimeout(()=>{for(const n of [...g.sources,...g.nodes,g.gain])try{n.disconnect()}catch(_){}},Math.ceil((fade+.15)*1000));
- }
- // Les dix ambiances emploient le même souffle et des fragments de matière différents.
- const recipes=[
-  [['air',650,.16,-.15,.85],['room',260,.08,.2,.9]],
-  [['air',370,.13,-.12,.8],['room',500,.10,.18,.84]],
-  [['cloth',1600,.19,-.24,1.12],['air',480,.085,.18,.9]],
-  [['porcelain',1800,.13,.26,.92],['cloth',1100,.11,-.25,.84],['room',480,.08,0,.92]],
-  [['murmur',500,.14,-.12,.95],['air',350,.11,.14,.8]],
-  [['murmur',850,.17,-.28,1.08],['room',680,.10,.28,1.08]],
-  [['mechanical',650,.15,-.2,1.06],['room',420,.11,.23,.95]],
-  [['cloth',850,.105,-.2,.92],['porcelain',1250,.09,.22,.85],['room',460,.10,0,.88]],
-  [['air',1100,.13,-.23,.86],['room',620,.085,.25,.85]],
-  [['air',900,.12,-.2,.82],['room',510,.055,.22,.83]]
- ];
- function curve(param,values,duration,elapsed=0){
-  if(!param||!ctx)return;const t=ctx.currentTime,e=clamp(elapsed/duration),last=values.length-1,point=e*last,k=Math.floor(point),v=values[k]+(values[Math.min(k+1,last)]-values[k])*(point-k);
-  param.cancelScheduledValues(t);param.setValueAtTime(v,t);
-  for(let i=k+1;i<=last;i++)param.linearRampToValueAtTime(values[i],t+Math.max(0,duration*i/last-elapsed));
+ function stop(fade=.10){token++;if(ctx)for(const item of active)stopItem(item,fade)}
+ async function play(name,options={}){
+  const guard=token;if(!eligible()||ctx?.state!=='running')return;
+  const b=await getBuffer(name);
+  if(!b||guard!==token||!eligible()||ctx.state!=='running')return;
+  const elapsed=now()-state.at,at=options.at??elapsed,span=options.span??b.duration;
+  // Never replay a cue whose visible gesture has already started substantially.
+  if(elapsed>at+.075)return;
+  const t=ctx.currentTime+Math.max(0,at-elapsed),end=t+span;
+  const source=ctx.createBufferSource(),gain=ctx.createGain();
+  source.buffer=b;source.loop=false;source.playbackRate.value=b.duration/span;
+  const level=files[name].gain*(options.scale??1);
+  gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(level,t+Math.min(.018,span*.1));gain.gain.setValueAtTime(level,Math.max(t+.018,end-Math.min(.055,span*.15)));gain.gain.linearRampToValueAtTime(0,end);
+  source.connect(gain);gain.connect(master);
+  const item={source,gain,stopping:false};active.add(item);
+  source.onended=()=>release(item);
+  try{source.start(t);source.stop(end+.008)}catch(_){release(item)}
  }
  function activate(){
-  if(!enabled||!ctx||ctx.state!=='running')return;
-  if(group){dispose(group);group=null}
-  const elapsed=Math.max(0,clock()-state.at),g=makeGroup();group=g;
-  const kind=state.kind,index=state.index||0;
-  if(kind==='chapter'||kind==='bridge'){
-   for(const a of recipes[index]||recipes[0])layer(g,...a);
-   if(index===4)g.explore=layer(g,'air',700,0,0,1.1);
-   if(index===9){const e=Math.max(0,elapsed);curve(g.layers[1].v.gain,[.055,.03,0],14,e);curve(g.layers[0].v.gain,[.12,.075,.035],14,e)}
-   ramp(g.gain.gain,kind==='bridge'?.64:1,.55);if(index===4&&state.color)color(true);
-  }else if(kind==='logo'||kind==='signature'){
-   const duration=state.duration||3.5;
-   if(elapsed>=duration)return;
-   const a=layer(g,'air',400,0,-.15,.86+index*.018),b=layer(g,'room',950,0,.16,.9),low=tone(g,52+index*.7,0);
-   curve(a.v.gain,[0,.09,.21,.17,.07,0],duration,elapsed);curve(a.f.frequency,[240,460,1000,620,370,230],duration,elapsed);
-   curve(b.v.gain,[0,.015,.045,.095,.055,0],duration,elapsed);curve(low,[0,.018,.036,.027,.014,0],duration,elapsed);
-   ramp(g.gain.gain,1,.075);
-  }else if(kind==='reading'){
-   layer(g,'air',360,.07,-.12,.8);layer(g,'room',220,.04,.12,.8);ramp(g.gain.gain,1,.55);
-  }else if(kind==='wave'){
-   const d=2;if(elapsed>=d)return;
-   const a=layer(g,'air',430,0,-.8,1.04),b=layer(g,'murmur',390,0,-.7,.91),low=tone(g,61,0);
-   curve(a.v.gain,[0,.085,.17,.23,.17,0],d,elapsed);curve(a.f.frequency,[300,620,1600,2200,940,180],d,elapsed);
-   curve(b.v.gain,[0,.025,.085,.145,.12,0],d,elapsed);curve(b.f.frequency,[200,360,780,1300,630,150],d,elapsed);
-   if(a.p.pan)curve(a.p.pan,[-.8,-.52,-.12,.26,.64,.85],d,elapsed);
-   if(b.p.pan)curve(b.p.pan,[-.7,-.5,-.05,.34,.58,.75],d,elapsed);
-   curve(low,[0,.014,.026,.034,.022,0],d,elapsed);ramp(g.gain.gain,1,.08);
-  }else if(kind==='mental'){
-   layer(g,'room',470,.09,0,.86);layer(g,'cloth',1350,0,-.28,1.05);layer(g,'porcelain',1650,0,.26,.95);layer(g,'mechanical',730,0,-.12,1.12);layer(g,'reminder',1050,0,.2,.9);ramp(g.gain.gain,1,.4);mentalMix(true);
+  if(!eligible()||ctx?.state!=='running'||state.played)return;
+  const elapsed=now()-state.at;state.played=true;
+  if(state.kind==='strike'){
+   const duration=state.duration,start=duration*.32,end=duration*.56;
+   if(elapsed<=start+.075)play(state.sample,{at:start,span:end-start});
+  }else if(state.kind==='wave'){
+   if(elapsed<.075)play('paper',{at:.07,span:1.35,scale:.42});
+  }else if(state.kind==='chapter'){
+   // Isolated documentary details only; no permanent background or generic cues.
+   const n={2:'fabric2',3:'dish2',6:'page',7:'fabric'}[state.index];
+   if(n&&elapsed<.5)play(n,{at:.40,scale:.65});
   }
  }
+ function unlock(){
+  if(!enabled||!context())return;
+  if(ctx.state==='running'){prepare();activate();return}
+  try{resumePending=Promise.resolve(ctx.resume()).then(()=>{resumePending=null;if(ctx.state==='running'&&enabled){prepare();activate()}}).catch(()=>{resumePending=null})}catch(_){resumePending=null}
+ }
  function enter(kind,index=0,extra={}){
-  state={kind,index,at:clock(),...extra};
-  if(enabled&&ctx?.state==='running')activate();
+  stop(.10);state={kind,index,at:now(),played:false,...extra};
+  if(ctx?.state==='running')activate();
  }
  function setEnabled(on){
   enabled=!!on;try{localStorage.setItem(key,enabled?'on':'off')}catch(_){}
-  if(enabled){unlock();gate()}else{gate();if(group){dispose(group,.2);group=null}}
+  if(enabled){state.played=false;unlock()}else stop(.06)
  }
- function chapter(index,reset=false){
-  if(state.kind==='chapter'&&state.index===index){if(reset&&index===4)color(false);return}
+ function chapter(index){
+  if(state.kind==='chapter'&&state.index===index)return;
   enter('chapter',index);
  }
- function mediaState(on){media=!!on;gate()}
- function voiceState(on){voice=!!on;gate()}
- function cue(kind){
-  if(!audible()||!ctx||ctx.state!=='running'||!group||!['chapter','bridge'].includes(state.kind))return;
-  const now=clock();if(now-lastCue<.16||(kind==='turn'&&now-state.at<.55))return;lastCue=now;
-  const g=makeGroup(),len=kind==='turn'?.33:.18;
-  const a=layer(g,'cloth',kind==='turn'?850:1150,0,0,1.3,.74,false);
-  g.gain.gain.setValueAtTime(1,ctx.currentTime);curve(a.v.gain,[0,.24,.08,0],len);
-  try{a.source.stop(ctx.currentTime+len+.02)}catch(_){}
-  setTimeout(()=>{for(const n of [...g.sources,...g.nodes,g.gain])try{n.disconnect()}catch(_){}},Math.ceil((len+.15)*1000));
+ function strike(index,duration){
+  const sample=duration>3?'pencil':(['thick','fine'][serial++%2]);
+  enter('strike',index,{duration,sample});
  }
- function hover(x,y){
-  if(state.kind!=='chapter'||state.index!==4||!group?.explore||state.color||!audible())return;
-  const now=clock();if(now-lastHover<.09)return;lastHover=now;const l=group.explore;
-  ramp(l.v.gain,.105,.23);ramp(l.f.frequency,480+850*clamp(x),.22);if(l.p.pan)ramp(l.p.pan,(clamp(x)-.5)*.65,.24);
+ function gate(on,type){
+  if(type==='media')media=!!on;else voice=!!on;
+  if(on)stop(.035);
+  // Past cues are intentionally never restarted after a podcast or speech.
  }
- function leaveHover(){if(group?.explore&&!state.color)ramp(group.explore.v.gain,0,.32)}
- function color(on){
-  if(state.kind!=='chapter'||state.index!==4)return;state.color=!!on;
-  if(!group?.explore)return;
-  ramp(group.layers[0].f.frequency,on?1850:500,.75);ramp(group.layers[1].f.frequency,on?1400:350,.75);
-  ramp(group.explore.f.frequency,on?2200:700,.75);ramp(group.explore.v.gain,on?.065:0,.75);if(group.explore.p.pan)ramp(group.explore.p.pan,0,.75);
+ function mentalOpen(){enter('mental',7);mentalProgressValue=0;mentalBand=-1;mentalLast=-Infinity}
+ function mentalProgress(p,f){
+  if(state.kind!=='mental')return;
+  p=clamp(p);f=clamp(f);
+  if(f>0||p>=.995){if(active.size)stop(.24);mentalProgressValue=p;return}
+  if(!eligible()||ctx?.state!=='running'){mentalProgressValue=p;return}
+  // Only a few threshold crossings, not a sound for each card or pixel.
+  const bands=[.10,.28,.47,.65,.82],band=bands.reduce((n,x,i)=>p>=x?i:n,-1);
+  if(band<=mentalBand||p<=mentalProgressValue){mentalProgressValue=p;return}
+  mentalProgressValue=p;
+  const t=now();if(t-mentalLast<.70)return;
+  mentalBand=band;mentalLast=t;
+  const selection=['fabric2','paper','dish2','fabric','dish'];
+  play(selection[band],{at:t-state.at+.04,scale:.8});
+  // A second quiet material only in the final part, bounded to avoid stacking.
+  if(band>=3&&active.size<1)play(band===3?'paper':'fabric2',{at:t-state.at+.42,scale:.45});
  }
- let lastMental=-Infinity;
- function mentalMix(force=false){
-  if(state.kind!=='mental'||!group||group.kind!=='mental')return;
-  const now=clock();if(!force&&now-lastMental<.085)return;lastMental=now;
-  const p=clamp(state.progress||0),fade=1-clamp(state.fade||0),l=group.layers;
-  const levels=[.09-.048*p,.12*smooth((p-.06)/.3),.115*smooth((p-.23)/.33),.09*smooth((p-.43)/.34),.075*smooth((p-.64)/.3)];
-  for(let i=0;i<l.length;i++)ramp(l[i].v.gain,levels[i]*fade,.28);
- }
- function mentalOpen(){enter('mental',7,{progress:0,fade:0});lastMental=-Infinity}
- function mentalProgress(p,f){if(state.kind!=='mental')return;state.progress=clamp(p);state.fade=clamp(f);mentalMix()}
- function mentalClose(){enter('silence',7)}
- // Reprendre uniquement après un geste si le navigateur refuse l'autoplay.
  document.addEventListener('pointerdown',unlock,{capture:true,passive:true});
  document.addEventListener('keydown',unlock,true);
- document.addEventListener('visibilitychange',()=>{hidden=document.hidden;gate()});
- return {preference,setEnabled,unlock,chapter,bridge:i=>enter('bridge',i),opening:()=>enter('logo',0,{duration:3.5}),reading:()=>enter('reading',state.index),wave:()=>enter('wave',0),silence:()=>enter('silence',state.index),signature:(i,d=1.9)=>enter('signature',i,{duration:d}),media:mediaState,voice:voiceState,cue,hover,leaveHover,color,mentalOpen,mentalProgress,mentalClose};
+ document.addEventListener('visibilitychange',()=>{hidden=document.hidden;if(hidden)stop(.06)});
+ // Keep existing visual hooks callable; non-narrative interactions are silent.
+ const silent=()=>{};
+ return {preference,setEnabled,unlock,chapter,bridge:i=>enter('silence',i),opening:()=>strike(0,3.5),reading:()=>enter('silence',state.index),wave:()=>enter('wave',0),silence:()=>enter('silence',state.index),signature:strike,media:on=>gate(on,'media'),voice:on=>gate(on,'voice'),cue:silent,hover:silent,leaveHover:silent,color:silent,mentalOpen,mentalProgress,mentalClose:()=>enter('silence',7)};
 })();

@@ -1,0 +1,16 @@
+Enregistrements sonores — CC0 1.0
+
+Auteur : Benjamin (Ben) Burnes, Abstraction.
+Packs : Books, Paper, Writing (Jan 2021) et BB Retail Therapy Sample Pack.
+Source des copies : https://github.com/Robj1925/free-sfx-library (collection lavender-cc0-sounds).
+Licence : https://creativecommons.org/publicdomain/zero/1.0/
+
+trait-feutre-fin.wav : Fine Felt Tip Lines.wav, extrait 0–0,62 s.
+trait-feutre-large.wav : Thicc Tip Lines 2.wav, extrait 0,82–1,31 s.
+trait-crayon.wav : Mech Pencil Lines 1.wav, extrait 4,27–5,10 s.
+papier.wav : Shoofing Papers 1.wav.
+tissu.wav / tissu-2.wav : Course Fabric 1.wav / Course Fabric 2.wav.
+vaisselle.wav / vaisselle-2.wav : Ceramic Bowl 3.wav / Ceramic Bowl 2.wav.
+page.wav : Page Turn 2.wav.
+
+Fichiers PCM 16 bits, 44,1 kHz, stéréo ; courts fondus aux extrémités, adaptation de vitesse pour synchroniser le trait. Aucune synthèse des matières sonores.
