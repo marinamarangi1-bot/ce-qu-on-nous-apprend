@@ -13,5 +13,5 @@ const chapterPhotography = [
   {"chapter":7,"file":"photos/chapitres/07-le-travail.jpg","position":"50% 50%","mobilePosition":"center","filter":"grayscale(.8) brightness(.8)","shade":0.49,"credit":"Gryffyn M. — Unsplash","creditUrl":""},
   {"chapter":8,"file":"photos/chapitres/08-vivre-ensemble.jpg?v=3531159","position":"50% 50%","mobilePosition":"52% 50%","filter":"none","shade":0.54,"credit":"aumgraphy — Pexels (d’après le nom du fichier fourni)","creditUrl":"https://www.pexels.com/photo/38606526/"},
   {"chapter":9,"file":"photos/chapitres/09-transmettre.jpg","position":"center 51%","mobilePosition":"center","filter":"grayscale(1)","shade":0.43,"credit":"Charles Deluvio — Unsplash","creditUrl":""},
-  {"chapter":10,"file":"photos/chapitres/10-conclusion.jpg","position":"50% 50%","mobilePosition":"center","filter":"grayscale(.3)","shade":0.49,"credit":"Clara Dickieson — Unsplash","creditUrl":""}
+  {"chapter":10,"file":"photos/chapitres/10-conclusion.jpg?v=e00f23d","position":"50% 50%","mobilePosition":"78% 50%","filter":"none","shade":0.54,"credit":"LiL Tian (Blendarist) — Pexels","creditUrl":"https://www.pexels.com/photo/toddler-learning-to-walk-with-adult-assistance-36739514/"}
 ];
