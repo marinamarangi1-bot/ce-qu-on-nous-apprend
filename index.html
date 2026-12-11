@@ -452,7 +452,7 @@ function startNarrativeInterlude(){
  if(dlg.open)dlg.close();
  stopVoice();
  const screen=$('#opening'),phrase=document.createElement('p');
- phrase.className='interlude-phrase';phrase.textContent="Et si c’était bien plus que des mots ?";phrase.hidden=true;phrase.tabIndex=-1;
+ phrase.className='interlude-phrase';phrase.textContent="Des stéréotypes qui nous suivent depuis la naissance.";phrase.hidden=true;phrase.tabIndex=-1;
  const state={screen,phrase,timer:0,leaving:false,wasInert:app.inert,label:screen.getAttribute('aria-label'),tabindex:screen.getAttribute('tabindex')};
  narrativeInterlude=state;
  screen.append(phrase);screen.classList.add('narrative-interlude');screen.setAttribute('aria-label','Transition narrative');screen.tabIndex=-1;
