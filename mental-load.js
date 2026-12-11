@@ -51,13 +51,16 @@
   // Dissolve only after all columns have reached their opposite end.
   const fraction=Math.max(0,Math.min(1,(y-range)/(scroll.clientHeight*.65)));
   grid.style.opacity=still?'1':String(1-fraction);
+  const soundProgress=still?Math.max(0,Math.min(1,y/Math.max(1,trail.scrollHeight-scroll.clientHeight))):progress;
+  const soundFade=still?Math.max(0,Math.min(1,(scroll.getBoundingClientRect().bottom-outro.getBoundingClientRect().top)/Math.max(1,scroll.clientHeight))):fraction;
+  window.SoundDesign?.mentalProgress(soundProgress,soundFade);
   if(!arrived&&outro.getBoundingClientRect().top<scroll.getBoundingClientRect().top+scroll.clientHeight*.62){arrived=true;if(!still)outro.classList.add('ml-arrive');}
  }
  function schedule(){if(!frame)frame=requestAnimationFrame(paint);}
- function open(button){if(dialog.open)return;closing=false;dialog.classList.remove('ml-closing','ml-card-enter','ml-entering');matchBackground();trigger=button;savedScroll=main.scrollTop;wasInert=app.inert;started=false;arrived=false;columns=0;grid.replaceChildren();grid.style.opacity='1';outro.classList.remove('ml-arrive');intro.hidden=false;experience.hidden=true;dialog.classList.toggle('ml-still',reduced());dialog.showModal();app.inert=true;dialog.classList.add('ml-entering');scroll.scrollTop=0;q('#ml-title').focus({preventScroll:true});}
+ function open(button){if(dialog.open)return;closing=false;dialog.classList.remove('ml-closing','ml-card-enter','ml-entering');matchBackground();trigger=button;savedScroll=main.scrollTop;wasInert=app.inert;started=false;arrived=false;columns=0;grid.replaceChildren();grid.style.opacity='1';outro.classList.remove('ml-arrive');intro.hidden=false;experience.hidden=true;dialog.classList.toggle('ml-still',reduced());dialog.showModal();window.SoundDesign?.mentalOpen();app.inert=true;dialog.classList.add('ml-entering');scroll.scrollTop=0;q('#ml-title').focus({preventScroll:true});}
  function start(){if(started||closing)return;started=true;dialog.classList.remove('ml-entering');intro.hidden=true;experience.hidden=false;build();scroll.scrollTop=0;paint();dialog.classList.add('ml-card-enter');scroll.focus({preventScroll:true});}
- function close(){if(!dialog.open||closing)return;if(reduced()){dialog.close();return;}closing=true;dialog.classList.add('ml-closing');closeTimer=setTimeout(()=>{if(dialog.open)dialog.close()},330);}
- function restore(){clearTimeout(closeTimer);closing=false;dialog.classList.remove('ml-closing','ml-entering','ml-card-enter');if(frame)cancelAnimationFrame(frame);frame=0;started=false;app.inert=wasInert;main.scrollTop=savedScroll;if(trigger?.isConnected)trigger.focus({preventScroll:true});main.scrollTop=savedScroll;trigger=null;}
+ function close(){if(!dialog.open||closing)return;window.SoundDesign?.mentalClose();if(reduced()){dialog.close();return;}closing=true;dialog.classList.add('ml-closing');closeTimer=setTimeout(()=>{if(dialog.open)dialog.close()},330);}
+ function restore(){window.SoundDesign?.chapter(7);clearTimeout(closeTimer);closing=false;dialog.classList.remove('ml-closing','ml-entering','ml-card-enter');if(frame)cancelAnimationFrame(frame);frame=0;started=false;app.inert=wasInert;main.scrollTop=savedScroll;if(trigger?.isConnected)trigger.focus({preventScroll:true});main.scrollTop=savedScroll;trigger=null;}
  // Capture the new CTA only; existing delegated click handlers never receive it.
  document.addEventListener('click',e=>{const b=e.target.closest('[data-mental-open]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();open(b);},true);
  dialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.matches('[data-ml-start]'))start();else if(b.matches('.ml-close,[data-ml-return]'))close();e.stopPropagation();});
