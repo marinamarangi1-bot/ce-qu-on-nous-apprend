@@ -27,7 +27,7 @@ window.SoundDesign=(()=>{
  function fadeForPhase(){return phase==='opening'?2.8:index===9?(endingStep===2?7:4):2.5}
  function status(message){const b=document.getElementById('sound');if(b)b.title=message;}
  function unlock(){
-  if(!enabled)return;
+  if(!enabled||document.getElementById('audio-entry')?.open)return;
   if(!audio.paused)return;
   if(pending&&!navigator.userActivation?.isActive)return;
   // Call play directly inside the trusted click/touch/keyboard event.
@@ -45,6 +45,52 @@ window.SoundDesign=(()=>{
   if(enabled){unlock();fade(.9)}else fade(.15);
  }
  function opening(){phase='opening';fade(2.8)}
+ // Start the soundtrack before starting the existing visual opening.
+ function beginOpening(start){
+  if(!enabled){start();return}
+  phase='opening';
+  let done=false,gate=null,timer=0,trying=false;
+  function finish(){
+   if(done)return;done=true;clearTimeout(timer);
+   audio.removeEventListener('playing',finish);
+   if(gate){gate.close();gate.remove()}
+   start();
+  }
+  function showGate(message){
+   if(done)return;
+   if(!gate){
+    gate=document.createElement('dialog');
+    gate.id='audio-entry';
+    gate.setAttribute('aria-labelledby','audio-entry-title');
+    gate.innerHTML='<div class="sheet"><h2 id="audio-entry-title">Ce qu’on nous apprend.</h2><p aria-live="polite" data-audio-message>Une expérience à vivre avec le son.</p><div style="display:flex;flex-wrap:wrap;gap:24px;align-items:center"><button class="continue" data-audio-start>Entrer avec le son →</button><button class="link" data-audio-silent>Continuer sans le son</button></div></div>';
+    document.body.appendChild(gate);
+    const enter=gate.querySelector('[data-audio-start]');
+    enter.addEventListener('click',()=>attempt(true));
+    gate.querySelector('[data-audio-silent]').addEventListener('click',()=>{setEnabled(false);audio.pause();finish()});
+    gate.addEventListener('cancel',e=>{e.preventDefault();setEnabled(false);audio.pause();finish()});
+    gate.showModal();enter.focus();
+   }
+   if(message)gate.querySelector('[data-audio-message]').textContent=message;
+  }
+  function attempt(gesture){
+   if(done||(!gesture&&trying))return;
+   trying=true;
+   // Nonzero, unmuted audio: never depend on muted autoplay.
+   audio.muted=false;audio.volume=.01;lastTarget=null;
+   if(audio.error)audio.load();
+   try{
+    Promise.resolve(audio.play()).then(()=>{
+     trying=false;finish();lastTarget=null;fade(2.8);
+    }).catch(err=>{
+     trying=false;
+     showGate(err.name==='NotAllowedError'?'Une expérience à vivre avec le son.':'Le son n’a pas pu démarrer. Réessayer ou continuer sans le son.');
+    });
+   }catch(_){trying=false;showGate('Le son n’a pas pu démarrer. Réessayer ou continuer sans le son.')}
+  }
+  audio.addEventListener('playing',finish);
+  timer=setTimeout(()=>showGate('Une expérience à vivre avec le son.'),800);
+  attempt(false);
+ }
  function chapter(i,step=0){
   phase='chapter';index=i;endingStep=Number.isInteger(step)?Math.max(0,Math.min(2,step)):0;
   fade(fadeForPhase());
@@ -61,7 +107,7 @@ window.SoundDesign=(()=>{
  audio.addEventListener('playing',()=>{lastTarget=null;fade(fadeForPhase())});
  audio.addEventListener('error',()=>{pending=null;status('Fichier audio indisponible — cliquer pour réessayer');console.warn('Ambiance audio indisponible',audio.error)});
  const silent=()=>{};
- return {preference,setEnabled,unlock,opening,chapter,media:setMedia,isPlaying:()=>!audio.paused&&!audio.ended,
+ return {preference,setEnabled,unlock,opening,beginOpening,chapter,media:setMedia,isPlaying:()=>!audio.paused&&!audio.ended,
   bridge:silent,reading:silent,wave:silent,silence:silent,signature:silent,
   voice:silent,cue:silent,hover:silent,leaveHover:silent,color:silent,
   mentalOpen:silent,mentalProgress:silent,mentalClose:silent};
