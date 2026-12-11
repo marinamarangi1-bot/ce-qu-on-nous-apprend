@@ -260,6 +260,18 @@ body:not(.still) .scene.has-answer .answer{animation:v4-rise .35s ease both}}
 .birth .portrait .portrait-image img{position:absolute;display:block;left:50%;top:50%;width:var(--portrait-w);height:auto;min-height:var(--portrait-h);max-width:none;max-height:none;object-fit:cover;transform:translate(-50%,-50%);margin:0}
 @media(min-width:801px) and (max-height:820px){.birth .portrait .portrait-image{max-height:22vh}}
 @media(max-width:800px){.birth .portrait .portrait-image{height:88px;min-height:0;max-height:none;aspect-ratio:auto}}
+
+/* Interlude 01 → 02. Reuses the original opening screen and keyframes. */
+#opening.narrative-interlude .skip-opening{display:none}
+#opening.narrative-interlude .interlude-phrase{position:absolute;inset:auto 8vw;margin:0;text-align:center;font-family:var(--font);font-size:clamp(34px,5.2vw,80px);font-weight:400;line-height:1.08;letter-spacing:-.06em;color:var(--white);text-wrap:balance;outline:none}
+#opening.narrative-interlude.interlude-reading .opening-title{visibility:hidden}
+#opening.narrative-interlude .interlude-phrase:not([hidden]){animation:interlude-phrase-in .75s ease both}
+#opening.narrative-interlude.interlude-leaving{animation:interlude-fade-out .45s ease both}
+@keyframes interlude-phrase-in{from{opacity:0;filter:blur(7px)}to{opacity:1;filter:blur(0)}}
+@keyframes interlude-fade-out{from{opacity:1}to{opacity:0}}
+body.still #opening.narrative-interlude .opening-title{visibility:hidden}
+@media(prefers-reduced-motion:reduce){#opening.narrative-interlude .opening-title{visibility:hidden}#opening.narrative-interlude .interlude-phrase,#opening.narrative-interlude.interlude-leaving{animation:none!important}}
+
 </style><link rel="stylesheet" href="mental-load.css?v=58a6fb4"></head>
 <body><div id="app"><img class="photo" id="photo" alt="" src="photos/intro.jpg"><img class="photo-reveal" id="reveal" alt=""><div class="shade"></div>
 <header><button class="brand" id="home" aria-label="Ce qu’on nous apprend — revenir à l’introduction">CE QU’ON NOUS APPREND</button></header>
@@ -424,7 +436,45 @@ function moveMediaClose(){
 }
 
 function render(focus){stopMedia();transitionFrom=null;birthActive=null;birthLocked=null;const c=chapters[page];changePhoto();$('#number').textContent=String(page+1).padStart(2,'0')+' / '+String(chapters.length).padStart(2,'0')+' · '+c.label;$('#prev').disabled=page===0;$('#next').disabled=page===chapters.length-1&&endingStep===2;$('#progress').innerHTML=chapters.map((c,i)=>'<button title="'+esc(c.label)+'" aria-label="'+esc(c.label)+'" data-go="'+i+'" '+(i===page?'aria-current="step"':'')+' class="'+(i<page?'past':'')+'"></button>').join('');main.innerHTML=page===0?intro():page===1?birth(c):page===8?transmit(c):page===9?ending(c):standard(c);normalizeNavigation(main.querySelector('.scene'));main.scrollTop=0;try{history.replaceState(null,'','#chapitre-'+(page+1))}catch(e){}if(focus)$('#title').focus({preventScroll:true});}
-function go(n,focus=true){if(n<0||n>=chapters.length)return;lastTrigger=null;if(dlg.open)dlg.close();stopVoice();page=n;endingStep=0;phraseStep=0;render(focus);cue('turn')}
+
+let narrativeInterlude=null;
+function startNarrativeInterlude(){
+ if(narrativeInterlude||openingActive)return;
+ if(dlg.open)dlg.close();
+ stopVoice();
+ const screen=$('#opening'),phrase=document.createElement('p');
+ phrase.className='interlude-phrase';phrase.textContent="Et si c’était bien plus que des mots ?";phrase.hidden=true;phrase.tabIndex=-1;
+ const state={screen,phrase,timer:0,leaving:false,wasInert:app.inert,label:screen.getAttribute('aria-label'),tabindex:screen.getAttribute('tabindex')};
+ narrativeInterlude=state;
+ screen.append(phrase);screen.classList.add('narrative-interlude');screen.setAttribute('aria-label','Transition narrative');screen.tabIndex=-1;
+ app.inert=true;screen.hidden=false;screen.focus({preventScroll:true});
+ const still=motion||matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function showPhrase(){
+  if(narrativeInterlude!==state)return;
+  screen.classList.add('interlude-reading');phrase.hidden=false;phrase.focus({preventScroll:true});
+  state.timer=setTimeout(()=>{
+   if(narrativeInterlude!==state)return;
+   state.leaving=true;
+   // Prepare chapter 02 behind the overlay before dissolving it.
+   go(1,false,true);
+   if(still){endNarrativeInterlude();return;}
+   screen.classList.add('interlude-leaving');
+   state.timer=setTimeout(endNarrativeInterlude,450);
+  },4800);
+ }
+ // The original logo and strike-through animation remain exactly 3.5 seconds.
+ if(still)showPhrase();else state.timer=setTimeout(showPhrase,3500);
+}
+function endNarrativeInterlude(){
+ const state=narrativeInterlude;if(!state)return;
+ narrativeInterlude=null;clearTimeout(state.timer);
+ const {screen,phrase}=state;screen.hidden=true;screen.classList.remove('narrative-interlude','interlude-reading','interlude-leaving');phrase.remove();
+ if(state.label===null)screen.removeAttribute('aria-label');else screen.setAttribute('aria-label',state.label);
+ if(state.tabindex===null)screen.removeAttribute('tabindex');else screen.setAttribute('tabindex',state.tabindex);
+ app.inert=state.wasInert;$('#title')?.focus({preventScroll:true});
+}
+
+function go(n,focus=true,skipInterlude=false){if(n<0||n>=chapters.length)return;if(narrativeInterlude&&!skipInterlude)return;if(page===0&&n===1&&!skipInterlude){startNarrativeInterlude();return;}lastTrigger=null;if(dlg.open)dlg.close();stopVoice();page=n;endingStep=0;phraseStep=0;render(focus);cue('turn')}
 function next(){stopMedia();if(openingActive){openingDone();return}if(page===9){if(endingStep<2)setEnding(endingStep+1);return}if(transitionFrom!==null){const dest=transitionFrom+1;transitionFrom=null;go(dest);return}if(bridges[page]){transitionFrom=page;stopVoice();const dest=page+1;photo.src='photos/'+photos[dest];reveal.src=photo.src;app.dataset.scene=String(dest);main.innerHTML='<div class="scene transition"><div class="copy"><p class="kicker">'+esc(chapters[page].label)+' → '+esc(chapters[dest].label)+'</p><h1 id="title" tabindex="-1">'+esc(bridges[page])+'</h1><div class="links"><button class="continue" data-next>Poursuivre l’histoire →</button><button class="link" data-back-transition>← Revenir à la scène</button></div></div></div>';normalizeNavigation(main.querySelector('.scene'));main.scrollTop=0;$('#title').focus({preventScroll:true});cue('turn');return}go(page+1)}
 function previous(){if(openingActive){openingDone();return}if(page===9&&endingStep>0){setEnding(endingStep-1);return}if(transitionFrom!==null){render(true);return}go(page-1)}
 function beginAnswer(markup){stopMedia();stopVoice();const a=$('#answer'),scene=main.querySelector('.scene');if(!a||!scene)return;scene.classList.add('has-answer');a.innerHTML=markup+'<div class="reveal-actions"><button class="link" data-return>← Revenir à la scène</button><button class="continue" data-next>'+esc(transitions[page])+' →</button></div>';normalizeNavigation(scene,true);main.scrollTop=0;const title=a.querySelector('h3');if(title){title.tabIndex=-1;title.focus({preventScroll:true})}cue('reveal')}
@@ -452,7 +502,7 @@ app.addEventListener('pointermove',e=>{if(page!==4||e.pointerType==='touch'||mot
 app.addEventListener('pointerleave',()=>{if(!app.classList.contains('color-fixed'))app.classList.remove('looking')});
 $('#skip-opening').onclick=openingDone;$('#home').onclick=()=>go(0);$('#prev').onclick=previous;$('#next').onclick=next;$('#sources').onclick=bibliography;$('#close').onclick=()=>dlg.close();$('#motion').onclick=()=>{motion=!motion;updateMotion()};$('#sound').onclick=()=>{sound=!sound;$('#sound').setAttribute('aria-pressed',String(sound));$('#sound').textContent=sound?'♪':'♪̸';$('#sound').setAttribute('aria-label',sound?'Désactiver le son':'Activer le son');$('#sound').title=sound?'Désactiver le son':'Activer le son';if(sound)cue('turn');else stopVoice()};$('#toc').onclick=()=>openDialog('Le fil de l’histoire','<nav class="toc" aria-label="Chapitres">'+chapters.map((c,i)=>'<button data-go="'+i+'" '+(i===page?'aria-current="step"':'')+'>'+String(i+1).padStart(2,'0')+' — '+esc(c.label)+' →</button>').join('')+'</nav>');
 dlg.addEventListener('close',()=>{stopVoice();if(lastFocus?.isConnected)lastFocus.focus({preventScroll:true})});
-document.addEventListener('keydown',e=>{if(openingActive){if(e.key==='Escape'||e.key==='ArrowRight'){e.preventDefault();openingDone()}else if(e.key==='Tab'){e.preventDefault();$('#skip-opening').focus()}return}if(dlg.open||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='Escape'){if(transitionFrom!==null)render(true);else if(main.querySelector('.scene.has-answer'))returnScene();return}if(e.key==='ArrowRight'){e.preventDefault();next()}else if(e.key==='ArrowLeft'){e.preventDefault();previous()}});
+document.addEventListener('keydown',e=>{if(narrativeInterlude){if(['ArrowLeft','ArrowRight','Escape','Tab',' ','PageUp','PageDown','Home','End','ArrowUp','ArrowDown'].includes(e.key))e.preventDefault();if(e.key==='Escape'||e.key==='ArrowLeft')endNarrativeInterlude();return}if(openingActive){if(e.key==='Escape'||e.key==='ArrowRight'){e.preventDefault();openingDone()}else if(e.key==='Tab'){e.preventDefault();$('#skip-opening').focus()}return}if(dlg.open||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='Escape'){if(transitionFrom!==null)render(true);else if(main.querySelector('.scene.has-answer'))returnScene();return}if(e.key==='ArrowRight'){e.preventDefault();next()}else if(e.key==='ArrowLeft'){e.preventDefault();previous()}});
 for(const p of new Set(photos)){const im=new Image();im.src='photos/'+p}
 updateMotion();const entryHash=location.hash;let initial=Number(entryHash.replace('#chapitre-',''))-1;page=Number.isInteger(initial)&&initial>=0&&initial<chapters.length?initial:0;render(false);if(!entryHash||entryHash==='#chapitre-1')openSequence();
 </script><script src="mental-load.js"></script></body></html>
