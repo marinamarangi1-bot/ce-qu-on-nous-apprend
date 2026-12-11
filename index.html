@@ -301,17 +301,23 @@ body.still #opening.narrative-interlude .opening-title{visibility:hidden}
 
 
 /* Séquence de clôture — hors numérotation, réemploi de l'interlude 01 → 02. */
-#opening.closing-sequence{background:#121212;isolation:isolate}
+#opening.closing-sequence{background:#121212;isolation:isolate;opacity:0;transition:opacity .75s ease}
+#opening.closing-sequence.closing-visible{opacity:1}
 #opening.closing-sequence:before{background:rgba(0,0,0,.28);z-index:0;pointer-events:none}
 #opening.closing-sequence .closing-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;z-index:-1;pointer-events:none}
 #opening.closing-sequence .opening-title{display:none}
-#opening.closing-sequence .interlude-phrase{z-index:1;max-width:22ch;inset:auto 8vw;margin:auto;text-wrap:balance}
+#opening.closing-sequence .interlude-phrase{z-index:1;position:absolute;top:50%;left:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(80vw,22ch);max-width:none;margin:0;text-wrap:balance}
 #opening.closing-sequence .closing-actions{position:absolute;left:5vw;right:5vw;bottom:5vh;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;z-index:2;animation:interlude-phrase-in .75s ease both}
-#opening.closing-sequence .closing-actions[hidden]{display:none}
+#opening.closing-sequence .closing-actions[hidden],#opening.closing-sequence .closing-prev[hidden]{display:none}
 #opening.closing-sequence .closing-actions button{color:var(--white);font-size:var(--action);text-underline-offset:5px}
-@media(max-width:600px){#opening.closing-sequence .interlude-phrase{font-size:clamp(28px,7vw,44px);inset:auto 6vw}#opening.closing-sequence .closing-actions{bottom:4vh}}
-@media(prefers-reduced-motion:reduce){#opening.closing-sequence .closing-actions{animation:none}}
-body.still #opening.closing-sequence .closing-actions{animation:none}
+#opening.closing-sequence .closing-prev{left:1.5vw;animation:interlude-phrase-in .75s ease both}
+#opening.closing-sequence .closing-prev:before{transform:rotate(-135deg)}
+@media(max-width:800px){#opening.closing-sequence .closing-prev{left:.8vw}}
+@media(max-width:600px){#opening.closing-sequence .interlude-phrase{font-size:clamp(28px,7vw,44px);width:min(76vw,22ch)}#opening.closing-sequence .closing-actions{bottom:4vh}}
+@media(max-height:440px){#opening.closing-sequence .interlude-phrase{font-size:clamp(22px,6.8vh,40px);width:min(76vw,30ch)}}
+@media(prefers-reduced-motion:reduce){#opening.closing-sequence{transition:none}#opening.closing-sequence .closing-actions,#opening.closing-sequence .closing-prev{animation:none}}
+body.still #opening.closing-sequence{transition:none}
+body.still #opening.closing-sequence .closing-actions,body.still #opening.closing-sequence .closing-prev{animation:none}
 
 </style><link rel="stylesheet" href="mental-load.css?v=58a6fb4"></head>
 <body><div id="app"><img class="photo" id="photo" alt="" src="photos/chapitres/01-introduction.jpg"><img class="photo-reveal" id="reveal" alt=""><div class="shade"></div>
@@ -527,47 +533,84 @@ function moveMediaClose(){
  button.textContent='← Fermer le lecteur';button.classList.add('nav-back');left.append(button);
 }
 
-function render(focus){stopMedia();transitionFrom=null;birthActive=null;birthLocked=null;const c=chapters[page];changePhoto();$('#number').textContent=String(page+1).padStart(2,'0')+' / '+String(chapters.length).padStart(2,'0')+' · '+c.label;$('#prev').disabled=page===0;$('#next').disabled=page===chapters.length-1&&endingStep===2;$('#progress').innerHTML=chapters.map((c,i)=>'<button title="'+esc(c.label)+'" aria-label="'+esc(c.label)+'" data-go="'+i+'" '+(i===page?'aria-current="step"':'')+' class="'+(i<page?'past':'')+'"></button>').join('');main.innerHTML=page===0?intro():page===1?birth(c):page===8?transmit(c):page===9?ending(c):standard(c);normalizeNavigation(main.querySelector('.scene'));main.scrollTop=0;try{history.replaceState(null,'','#chapitre-'+(page+1))}catch(e){}if(focus)$('#title').focus({preventScroll:true});if(!openingActive&&!chapterSignature&&!narrativeInterlude)SoundDesign.chapter(page,endingStep);}
+function render(focus){stopMedia();transitionFrom=null;birthActive=null;birthLocked=null;const c=chapters[page];changePhoto();$('#number').textContent=String(page+1).padStart(2,'0')+' / '+String(chapters.length).padStart(2,'0')+' · '+c.label;$('#prev').disabled=page===0;$('#next').disabled=false;if(page===9)prepareClosingVideo();$('#progress').innerHTML=chapters.map((c,i)=>'<button title="'+esc(c.label)+'" aria-label="'+esc(c.label)+'" data-go="'+i+'" '+(i===page?'aria-current="step"':'')+' class="'+(i<page?'past':'')+'"></button>').join('');main.innerHTML=page===0?intro():page===1?birth(c):page===8?transmit(c):page===9?ending(c):standard(c);normalizeNavigation(main.querySelector('.scene'));main.scrollTop=0;try{history.replaceState(null,'','#chapitre-'+(page+1))}catch(e){}if(focus)$('#title').focus({preventScroll:true});if(!openingActive&&!chapterSignature&&!narrativeInterlude)SoundDesign.chapter(page,endingStep);}
 
 
 /* Épilogue final : un écran autonome, sans toucher au tableau des chapitres. */
-let closingSequence=null;
+let closingSequence=null,preloadedClosingVideo=null;
+function prepareClosingVideo(){
+ if(preloadedClosingVideo&&!preloadedClosingVideo.error)return preloadedClosingVideo;
+ const video=document.createElement('video');
+ video.className='closing-video';video.muted=true;video.defaultMuted=true;video.playsInline=true;video.loop=true;video.preload='auto';video.controls=false;video.setAttribute('aria-hidden','true');video.setAttribute('playsinline','');
+ video.src='assets/epilogue.mp4';video.load();preloadedClosingVideo=video;return video;
+}
 function startClosingSequence(){
  if(closingSequence||page!==9||endingStep!==2)return;
  if(dlg.open)dlg.close();
  stopMedia();stopVoice();
- const screen=$('#opening'),phrase=document.createElement('p'),video=document.createElement('video'),actions=document.createElement('nav');
+ const screen=$('#opening'),phrase=document.createElement('p'),video=prepareClosingVideo(),actions=document.createElement('nav'),back=$('#prev').cloneNode(false);
  const still=motion||matchMedia('(prefers-reduced-motion: reduce)').matches;
- const state={screen,phrase,video,actions,timer:0,actionsTimer:0,wasInert:app.inert,label:screen.getAttribute('aria-label'),tabindex:screen.getAttribute('tabindex')};
+ const state={screen,phrase,video,actions,back,timer:0,actionsTimer:0,readyTimer:0,frameTimer:0,frameCallback:null,started:false,wasInert:app.inert,label:screen.getAttribute('aria-label'),tabindex:screen.getAttribute('tabindex')};
  closingSequence=state;
- video.className='closing-video';video.src='assets/epilogue.mp4';video.muted=true;video.defaultMuted=true;video.playsInline=true;video.loop=!still;video.autoplay=!still;video.preload='auto';video.controls=false;video.setAttribute('aria-hidden','true');video.setAttribute('playsinline','');
- if(still)video.addEventListener('loadeddata',()=>video.pause(),{once:true});
+ video.loop=!still;video.autoplay=false;
  phrase.className='interlude-phrase';phrase.textContent="et vous, qu'avez-vous appris que vous ne souhaitez plus transmettre ?";phrase.hidden=true;phrase.tabIndex=-1;
+ back.removeAttribute('id');back.classList.add('closing-prev');back.disabled=false;back.hidden=true;back.setAttribute('aria-label','Revenir à la conclusion');back.addEventListener('click',()=>endClosingSequence());
  actions.className='closing-actions';actions.hidden=true;actions.setAttribute('aria-label','Fin du parcours');
  actions.innerHTML='<button class="link" data-closing-restart>← Revoir le parcours</button><button class="link" data-closing-sources>Sources &amp; crédits +</button>';
  actions.querySelector('[data-closing-restart]').addEventListener('click',()=>{endClosingSequence(false);seen.clear();picked.clear();birthVisited.clear();go(0)});
  actions.querySelector('[data-closing-sources]').addEventListener('click',bibliography);
- screen.append(video,phrase,actions);screen.classList.add('narrative-interlude','interlude-reading','closing-sequence');screen.setAttribute('aria-label','Épilogue final');screen.tabIndex=-1;
- app.classList.add('chapter-signature-active');app.inert=true;screen.hidden=false;screen.focus({preventScroll:true});
- if(!still)video.play().catch(()=>{});
+ screen.append(video,phrase,back,actions);screen.classList.add('narrative-interlude','interlude-reading','closing-sequence');screen.setAttribute('aria-label','Épilogue final');screen.tabIndex=-1;
+ // Keep the entire conclusion visible behind the transparent overlay until a video frame is available.
+ app.inert=true;screen.hidden=false;screen.focus({preventScroll:true});
  function showPhrase(){
   if(closingSequence!==state)return;
   phrase.hidden=false;phrase.focus({preventScroll:true});SoundDesign.closing();
-  state.actionsTimer=setTimeout(()=>{if(closingSequence===state)actions.hidden=false},still?0:4800);
+  state.actionsTimer=setTimeout(()=>{if(closingSequence===state){actions.hidden=false;back.hidden=false}},still?0:4800);
  }
- // Même apparition en fondu/flou que la phrase de l'interlude 01 → 02.
- if(still)showPhrase();else state.timer=setTimeout(showPhrase,3500);
+ function revealVideo(){
+  if(closingSequence!==state||state.started||video.readyState<2)return;
+  state.started=true;clearTimeout(state.readyTimer);clearTimeout(state.frameTimer);
+  // Force the initial transparent state to be committed before the existing conclusion crossfades.
+  screen.getBoundingClientRect();
+  screen.classList.add('closing-visible');
+  if(still)showPhrase();else state.timer=setTimeout(showPhrase,1050);
+ }
+ function firstFrame(){
+  if(closingSequence!==state||state.started||video.readyState<2)return;
+  if(still){video.pause();revealVideo();return}
+  if(state.frameCallback!==null||state.frameTimer)return;
+  if(typeof video.requestVideoFrameCallback==='function')state.frameCallback=video.requestVideoFrameCallback(()=>{state.frameCallback=null;revealVideo()});
+  state.frameTimer=setTimeout(revealVideo,180);
+ }
+ function failVideo(){
+  if(closingSequence!==state||state.started)return;
+  console.warn('La vidéo de clôture n’a pas pu être chargée.');
+  endClosingSequence();
+ }
+ state.firstFrame=firstFrame;state.failVideo=failVideo;
+ video.addEventListener('loadeddata',firstFrame);video.addEventListener('playing',firstFrame);video.addEventListener('error',failVideo);
+ state.readyTimer=setTimeout(failVideo,20000);
+ if(still){if(video.readyState>=2)firstFrame()}
+ else{
+  // Start muted playback inside the navigation event, including on mobile.
+  video.play().then(firstFrame).catch(()=>{if(video.readyState>=2)firstFrame();else if(video.error)failVideo()});
+  if(video.readyState>=2)firstFrame();
+ }
 }
 function endClosingSequence(restore=true){
  const state=closingSequence;if(!state)return;
- closingSequence=null;clearTimeout(state.timer);clearTimeout(state.actionsTimer);
- const {screen,phrase,video,actions}=state;video.pause();video.removeAttribute('src');video.load();
- screen.hidden=true;screen.classList.remove('narrative-interlude','interlude-reading','closing-sequence');phrase.remove();video.remove();actions.remove();
+ closingSequence=null;clearTimeout(state.timer);clearTimeout(state.actionsTimer);clearTimeout(state.readyTimer);clearTimeout(state.frameTimer);
+ const {screen,phrase,video,actions,back}=state;
+ video.removeEventListener('loadeddata',state.firstFrame);video.removeEventListener('playing',state.firstFrame);video.removeEventListener('error',state.failVideo);
+ if(state.frameCallback!==null&&typeof video.cancelVideoFrameCallback==='function')video.cancelVideoFrameCallback(state.frameCallback);
+ video.pause();try{video.currentTime=0}catch(_){}
+ screen.hidden=true;screen.classList.remove('narrative-interlude','interlude-reading','closing-sequence','closing-visible');phrase.remove();video.remove();actions.remove();back.remove();
  if(state.label===null)screen.removeAttribute('aria-label');else screen.setAttribute('aria-label',state.label);
  if(state.tabindex===null)screen.removeAttribute('tabindex');else screen.setAttribute('tabindex',state.tabindex);
- app.classList.remove('chapter-signature-active');app.inert=state.wasInert;
+ app.inert=state.wasInert;
  if(restore){SoundDesign.chapter(page,endingStep);document.querySelector('[data-closing]')?.focus({preventScroll:true})}
 }
+
 
 let narrativeInterlude=null;
 function startNarrativeInterlude(){
@@ -644,7 +687,7 @@ function finishChapterSignature(advance){
 }
 
 function go(n,focus=true,skipInterlude=false){if(n<0||n>=chapters.length)return;if(narrativeInterlude&&!skipInterlude)return;if(page===0&&n===1&&!skipInterlude){startNarrativeInterlude();return;}if(chapterSignature&&!skipInterlude)return;if(page>=1&&n===page+1&&!skipInterlude&&!motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches){startChapterSignature(n);return;}lastTrigger=null;if(dlg.open)dlg.close();stopVoice();page=n;endingStep=0;phraseStep=0;render(focus);cue('turn')}
-function next(){stopMedia();if(openingActive){openingDone();return}if(page===9){if(endingStep<2)setEnding(endingStep+1);return}if(transitionFrom!==null){const dest=transitionFrom+1;transitionFrom=null;go(dest);return}if(bridges[page]){transitionFrom=page;stopVoice();const dest=page+1;applyChapterPhoto(dest);SoundDesign.bridge(dest);main.innerHTML='<div class="scene transition"><div class="copy"><p class="kicker">'+esc(chapters[page].label)+' → '+esc(chapters[dest].label)+'</p><h1 id="title" tabindex="-1">'+esc(bridges[page])+'</h1><div class="links"><button class="continue" data-next>Poursuivre l’histoire →</button><button class="link" data-back-transition>← Revenir à la scène</button></div></div></div>';normalizeNavigation(main.querySelector('.scene'));main.scrollTop=0;$('#title').focus({preventScroll:true});cue('turn');return}go(page+1)}
+function next(){stopMedia();if(openingActive){openingDone();return}if(page===9){if(endingStep<2)setEnding(endingStep+1);else startClosingSequence();return}if(transitionFrom!==null){const dest=transitionFrom+1;transitionFrom=null;go(dest);return}if(bridges[page]){transitionFrom=page;stopVoice();const dest=page+1;applyChapterPhoto(dest);SoundDesign.bridge(dest);main.innerHTML='<div class="scene transition"><div class="copy"><p class="kicker">'+esc(chapters[page].label)+' → '+esc(chapters[dest].label)+'</p><h1 id="title" tabindex="-1">'+esc(bridges[page])+'</h1><div class="links"><button class="continue" data-next>Poursuivre l’histoire →</button><button class="link" data-back-transition>← Revenir à la scène</button></div></div></div>';normalizeNavigation(main.querySelector('.scene'));main.scrollTop=0;$('#title').focus({preventScroll:true});cue('turn');return}go(page+1)}
 function previous(){if(openingActive){openingDone();return}if(page===9&&endingStep>0){setEnding(endingStep-1);return}if(transitionFrom!==null){render(true);return}go(page-1)}
 function beginAnswer(markup){stopMedia();stopVoice();const a=$('#answer'),scene=main.querySelector('.scene');if(!a||!scene)return;scene.classList.add('has-answer');a.innerHTML=markup+'<div class="reveal-actions"><button class="link" data-return>← Revenir à la scène</button><button class="continue" data-next>'+esc(transitions[page])+' →</button></div>';normalizeNavigation(scene,true);main.scrollTop=0;const title=a.querySelector('h3');if(title){title.tabIndex=-1;title.focus({preventScroll:true})}cue('reveal')}
 function showAnswer(title,body,source){beginAnswer('<h3>'+esc(title)+'</h3><p>'+esc(body)+'</p>'+reference(source))}
@@ -672,7 +715,7 @@ app.addEventListener('pointermove',e=>{if(page!==4||app.dataset.scene!=='4'||e.p
 app.addEventListener('pointerleave',()=>{if(!app.classList.contains('color-fixed')){app.classList.remove('looking');SoundDesign.leaveHover()}});
 $('#skip-opening').onclick=openingDone;$('#home').onclick=()=>go(0);$('#prev').onclick=previous;$('#next').onclick=next;$('#sources').onclick=bibliography;$('#close').onclick=()=>dlg.close();$('#motion').onclick=()=>{motion=!motion;updateMotion()};function syncSoundControl(){$('#sound').setAttribute('aria-pressed',String(sound));$('#sound').textContent=sound?'♪':'♪̸';$('#sound').setAttribute('aria-label',sound?'Désactiver le son':'Activer le son');$('#sound').title=sound?'Désactiver le son':'Activer le son';}$('#sound').onclick=()=>{sound=!sound;syncSoundControl();SoundDesign.setEnabled(sound);if(!sound)stopVoice()};$('#toc').onclick=()=>openDialog('Le fil de l’histoire','<nav class="toc" aria-label="Chapitres">'+chapters.map((c,i)=>'<button data-go="'+i+'" '+(i===page?'aria-current="step"':'')+'>'+String(i+1).padStart(2,'0')+' — '+esc(c.label)+' →</button>').join('')+'</nav>');
 dlg.addEventListener('close',()=>{stopVoice();if(lastFocus?.isConnected)lastFocus.focus({preventScroll:true})});
-document.addEventListener('keydown',e=>{if(document.getElementById('audio-entry')?.open)return;if(closingSequence){if(dlg.open)return;if(e.key==='Escape'||e.key==='ArrowLeft'){e.preventDefault();endClosingSequence();return}if(e.key==='Tab'){const buttons=closingSequence.actions.hidden?[]:[...closingSequence.actions.querySelectorAll('button')];e.preventDefault();if(buttons.length){const i=buttons.indexOf(document.activeElement);buttons[(i+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus()}else closingSequence.screen.focus()}return}if(chapterSignature){if(['ArrowLeft','ArrowRight','Escape','Tab',' ','PageUp','PageDown','Home','End','ArrowUp','ArrowDown'].includes(e.key))e.preventDefault();if(e.key==='Escape'||e.key==='ArrowLeft')finishChapterSignature(false);return}if(narrativeInterlude){if(['ArrowLeft','ArrowRight','Escape','Tab',' ','PageUp','PageDown','Home','End','ArrowUp','ArrowDown'].includes(e.key))e.preventDefault();if(e.key==='Escape'||e.key==='ArrowLeft')endNarrativeInterlude();return}if(openingActive){if(e.key==='Escape'||e.key==='ArrowRight'){e.preventDefault();openingDone()}else if(e.key==='Tab'){e.preventDefault();$('#skip-opening').focus()}return}if(dlg.open||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='Escape'){if(transitionFrom!==null)render(true);else if(main.querySelector('.scene.has-answer'))returnScene();return}if(e.key==='ArrowRight'){e.preventDefault();next()}else if(e.key==='ArrowLeft'){e.preventDefault();previous()}});
+document.addEventListener('keydown',e=>{if(document.getElementById('audio-entry')?.open)return;if(closingSequence){if(dlg.open)return;if(e.key==='Escape'||e.key==='ArrowLeft'){e.preventDefault();endClosingSequence();return}if(e.key==='Tab'){const buttons=closingSequence.actions.hidden?[]:[closingSequence.back,...closingSequence.actions.querySelectorAll('button')];e.preventDefault();if(buttons.length){const i=buttons.indexOf(document.activeElement);buttons[i<0?(e.shiftKey?buttons.length-1:0):(i+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus()}else closingSequence.screen.focus()}return}if(chapterSignature){if(['ArrowLeft','ArrowRight','Escape','Tab',' ','PageUp','PageDown','Home','End','ArrowUp','ArrowDown'].includes(e.key))e.preventDefault();if(e.key==='Escape'||e.key==='ArrowLeft')finishChapterSignature(false);return}if(narrativeInterlude){if(['ArrowLeft','ArrowRight','Escape','Tab',' ','PageUp','PageDown','Home','End','ArrowUp','ArrowDown'].includes(e.key))e.preventDefault();if(e.key==='Escape'||e.key==='ArrowLeft')endNarrativeInterlude();return}if(openingActive){if(e.key==='Escape'||e.key==='ArrowRight'){e.preventDefault();openingDone()}else if(e.key==='Tab'){e.preventDefault();$('#skip-opening').focus()}return}if(dlg.open||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='Escape'){if(transitionFrom!==null)render(true);else if(main.querySelector('.scene.has-answer'))returnScene();return}if(e.key==='ArrowRight'){e.preventDefault();next()}else if(e.key==='ArrowLeft'){e.preventDefault();previous()}});
 for(const p of new Set(photos)){const im=new Image();im.src=p}
 syncSoundControl();updateMotion();const entryHash=location.hash;let initial=Number(entryHash.replace('#chapitre-',''))-1;page=Number.isInteger(initial)&&initial>=0&&initial<chapters.length?initial:0;render(false);if((!entryHash||entryHash==='#chapitre-1')&&!motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches){SoundDesign.beginOpening(()=>{sound=SoundDesign.preference();syncSoundControl();openSequence()})}else if(sound)SoundDesign.unlock();
 </script><script src="mental-load.js"></script></body></html>
