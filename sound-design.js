@@ -6,7 +6,7 @@ window.SoundDesign=(()=>{
  const LEVEL={opening:.50,chapter:.25,ending:[.16,.075,0]};
  const preference=()=>{try{return localStorage.getItem(key)!=='off'}catch(_){return true}};
  let enabled=preference(),phase='chapter',index=0,endingStep=0;
- let media=false,hidden=document.hidden,frame=0,lastTarget=null,pending=null;
+ let media=false,hidden=document.hidden,frame=0,lastTarget=null,pending=null,openingPending=false;
  const audio=document.createElement('audio');
  audio.id='ambiance-audio';audio.hidden=true;audio.preload='auto';audio.loop=true;audio.volume=.01;audio.src=FILE;document.body.appendChild(audio);
  const wanted=()=>!enabled||media||hidden?0:phase==='opening'?LEVEL.opening:index===9?LEVEL.ending[endingStep]:LEVEL.chapter;
@@ -24,10 +24,10 @@ window.SoundDesign=(()=>{
   }
   frame=requestAnimationFrame(tick);
  }
- function fadeForPhase(){return phase==='opening'?2.8:index===9?(endingStep===2?7:4):2.5}
+ function fadeForPhase(){return phase==='opening'?1.5:index===9?(endingStep===2?7:4):2.5}
  function status(message){const b=document.getElementById('sound');if(b)b.title=message;}
  function unlock(){
-  if(!enabled||document.getElementById('audio-entry')?.open)return;
+  if(!enabled||openingPending||document.getElementById('audio-entry')?.open)return;
   if(!audio.paused)return;
   if(pending&&!navigator.userActivation?.isActive)return;
   // Call play directly inside the trusted click/touch/keyboard event.
@@ -44,14 +44,14 @@ window.SoundDesign=(()=>{
   try{localStorage.setItem(key,enabled?'on':'off')}catch(_){}
   if(enabled){unlock();fade(.9)}else fade(.15);
  }
- function opening(){phase='opening';fade(2.8)}
+ function opening(){phase='opening';lastTarget=null;fade(1.5)}
  // Start the soundtrack before starting the existing visual opening.
  function beginOpening(start){
   if(!enabled){start();return}
-  phase='opening';
+  phase='opening';openingPending=true;
   let done=false,gate=null,timer=0,trying=false;
   function finish(){
-   if(done)return;done=true;clearTimeout(timer);
+   if(done)return;done=true;openingPending=false;clearTimeout(timer);
    audio.removeEventListener('playing',finish);
    if(gate){gate.close();gate.remove()}
    start();
@@ -76,11 +76,12 @@ window.SoundDesign=(()=>{
    if(done||(!gesture&&trying))return;
    trying=true;
    // Nonzero, unmuted audio: never depend on muted autoplay.
-   audio.muted=false;audio.volume=.01;lastTarget=null;
+   if(frame)cancelAnimationFrame(frame);frame=0;
+   audio.muted=false;audio.volume=.05;lastTarget=null;
    if(audio.error)audio.load();
    try{
     Promise.resolve(audio.play()).then(()=>{
-     trying=false;finish();lastTarget=null;fade(2.8);
+     trying=false;finish();
     }).catch(err=>{
      trying=false;
      showGate(err.name==='NotAllowedError'?'Une expérience à vivre avec le son.':'Le son n’a pas pu démarrer. Réessayer ou continuer sans le son.');
@@ -88,7 +89,7 @@ window.SoundDesign=(()=>{
    }catch(_){trying=false;showGate('Le son n’a pas pu démarrer. Réessayer ou continuer sans le son.')}
   }
   audio.addEventListener('playing',finish);
-  timer=setTimeout(()=>showGate('Une expérience à vivre avec le son.'),800);
+  timer=setTimeout(()=>showGate('Le son se charge. Vous pouvez également lancer l’expérience avec le son.'),3000);
   attempt(false);
  }
  function chapter(i,step=0){
@@ -104,7 +105,7 @@ window.SoundDesign=(()=>{
   if(hidden){if(frame)cancelAnimationFrame(frame);frame=0;audio.volume=0;lastTarget=0}
   else{fade(1.6);unlock()}
  });
- audio.addEventListener('playing',()=>{lastTarget=null;fade(fadeForPhase())});
+ audio.addEventListener('playing',()=>{if(!openingPending){lastTarget=null;fade(fadeForPhase())}});
  audio.addEventListener('error',()=>{pending=null;status('Fichier audio indisponible — cliquer pour réessayer');console.warn('Ambiance audio indisponible',audio.error)});
  const silent=()=>{};
  return {preference,setEnabled,unlock,opening,beginOpening,chapter,media:setMedia,isPlaying:()=>!audio.paused&&!audio.ended,
