@@ -283,13 +283,31 @@ body.still #opening.narrative-interlude .opening-title{visibility:hidden}
 
 
 /* Second temps du générique initial uniquement. Aucun effet sur les interludes. */
-#opening.initial-opening .opening-subject{position:absolute;top:50%;left:8vw;right:8vw;transform:translateY(-50%);margin:0;text-align:center;font-family:var(--font);font-size:clamp(30px,5.2vw,80px);font-weight:400;line-height:1.12;letter-spacing:-.06em;color:var(--white);text-wrap:balance;animation:initial-subject-appear .75s ease both}
-#opening.initial-opening .opening-subject .subject-word{display:inline-block}
-#opening.initial-opening .opening-subject.is-dissolving .subject-word{animation:initial-subject-dissolve .95s ease-in both;animation-delay:calc(var(--subject-index)*.14s)}
-#opening.initial-opening .opening-subject.is-leaving{animation:initial-subject-vanish .65s ease both}
-@keyframes initial-subject-appear{from{opacity:0}to{opacity:1}}
-@keyframes initial-subject-dissolve{from{opacity:1;filter:blur(0)}to{opacity:0;filter:blur(8px)}}
-@keyframes initial-subject-vanish{from{opacity:1}to{opacity:0}}
+#opening.initial-opening .opening-subject{position:absolute;inset:auto 7vw;z-index:1;display:grid;justify-items:center;gap:.12em;margin:0 auto;width:max-content;max-width:86vw;text-align:center;font-family:var(--font);font-size:clamp(29px,5.7vw,88px);font-weight:400;line-height:.98;letter-spacing:-.065em;color:var(--white);transform-origin:50% 54%;animation:initial-subject-appear .85s cubic-bezier(.22,.61,.36,1) both;pointer-events:none}
+#opening.initial-opening .subject-line{display:block;white-space:nowrap;will-change:transform,filter;transform-origin:center}
+#opening.initial-opening .subject-line:nth-child(1){font-size:.84em;justify-self:start}
+#opening.initial-opening .subject-line:nth-child(2){font-size:.67em;justify-self:end;margin-right:8%}
+#opening.initial-opening .subject-line:nth-child(3){font-size:1em;font-weight:500;justify-self:center}
+#opening.initial-opening .subject-word{display:inline-block;white-space:nowrap}
+#opening.initial-opening .subject-letter{display:inline-block;transform-origin:50% 65%;will-change:transform,filter}
+#opening.initial-opening .opening-subject.is-unsettling .subject-letter{animation:initial-letter-flow 1.55s cubic-bezier(.36,.03,.35,1) both;animation-delay:calc(var(--letter-index)*.009s)}
+#opening.initial-opening .opening-subject.is-unsettling .subject-line{animation:initial-line-drift 1.85s ease-in-out both;animation-delay:calc(var(--line-index)*.06s)}
+#opening.initial-opening .opening-subject.is-expanding{animation:initial-subject-expand 2.05s cubic-bezier(.43,.02,.58,1) both}
+#opening.initial-opening .opening-subject.is-expanding .subject-letter{animation:initial-letter-expansion 2.05s cubic-bezier(.42,0,.58,1) both}
+#opening.initial-opening .opening-subject.is-expanding .subject-line{animation:initial-line-expansion 2.05s ease-in both}
+#opening.initial-opening:after{content:"";position:absolute;inset:0;z-index:2;background:#000;opacity:0;pointer-events:none}
+#opening.initial-opening.initial-ink:after{animation:initial-ink-cover 2.05s ease-in both}
+#opening.initial-opening .skip-opening{z-index:3}
+#opening.initial-opening.initial-reveal{animation:initial-opening-reveal .55s ease both}
+@keyframes initial-subject-appear{from{opacity:0;transform:translateY(.12em);filter:blur(7px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
+@keyframes initial-letter-flow{0%{transform:none;filter:blur(0)}42%{transform:translate(calc(var(--dx)*.45em),calc(var(--dy)*.45em)) rotate(calc(var(--rot)*.6deg)) scaleY(1.05);filter:blur(.2px)}100%{transform:translate(calc(var(--dx)*1em),calc(var(--dy)*1em)) rotate(calc(var(--rot)*1deg)) scaleY(var(--stretch));filter:blur(.65px)}}
+@keyframes initial-line-drift{from{transform:none}to{transform:skewX(calc(var(--line-skew)*1deg)) translateY(calc(var(--line-y)*1em))}}
+@keyframes initial-letter-expansion{0%{transform:translate(calc(var(--dx)*1em),calc(var(--dy)*1em)) rotate(calc(var(--rot)*1deg)) scaleY(var(--stretch));filter:blur(.65px)}55%{transform:translate(calc(var(--dx)*1.6em),calc(var(--dy)*1.8em)) rotate(calc(var(--rot)*1.7deg)) scale(1.1,1.35);filter:blur(1px)}100%{transform:translate(calc(var(--dx)*2.8em),calc(var(--dy)*3.2em)) rotate(calc(var(--rot)*2deg)) scale(1.3,1.9);filter:blur(1.5px)}}
+@keyframes initial-line-expansion{from{transform:skewX(calc(var(--line-skew)*1deg)) translateY(calc(var(--line-y)*1em))}to{transform:skewX(calc(var(--line-skew)*2deg)) translateY(calc(var(--line-y)*2em))}}
+@keyframes initial-subject-expand{0%{opacity:1;transform:scale(1);color:var(--white);filter:blur(0)}30%{transform:scale(1.25,1.38);color:var(--white);filter:blur(.1px)}56%{transform:scale(2.6,3.2);color:#151515;filter:blur(.6px)}82%{transform:scale(8,10);color:#000;filter:blur(1px)}100%{opacity:1;transform:scale(18,23);color:#000;filter:blur(1.4px)}}
+@keyframes initial-ink-cover{0%,55%{opacity:0}80%{opacity:.42}96%,100%{opacity:1}}
+@keyframes initial-opening-reveal{from{opacity:1}to{opacity:0}}
+@media(max-width:800px){#opening.initial-opening .opening-subject{font-size:clamp(22px,7.5vw,55px);max-width:90vw;inset:auto 5vw;gap:.19em}}
 
 </style><link rel="stylesheet" href="mental-load.css?v=58a6fb4"></head>
 <body><div id="app"><img class="photo" id="photo" alt="" src="photos/intro.jpg"><img class="photo-reveal" id="reveal" alt=""><div class="shade"></div>
@@ -416,27 +434,43 @@ function transmit(c){return '<div class="scene transmit">'+copy(c)+'<div class="
 function ending(c){const ep=epilogue[endingStep],pair=phrasePairs[phraseStep];return '<div class="scene ending"><div class="copy"><p class="kicker">Épilogue · '+esc(ep.label)+'</p><h1 id="title" tabindex="-1">'+esc(ep.title)+'</h1><h2 class="sub">'+esc(ep.sub)+'</h2><p class="lead">'+esc(ep.body)+'</p>'+(endingStep===2?'<div class="phrase-pair" aria-live="polite"><span class="phrase-old">« '+esc(pair[0])+' »</span><span class="phrase-new">« '+esc(pair[1])+' »</span><button class="link" data-turn-phrase>Une autre façon de dire ('+(phraseStep+1)+' / 3) +</button></div><p class="question">Et si, la prochaine fois, nous questionnions ce que nous transmettons ?</p>':'')+'<div class="epilogue-actions">'+(endingStep>0?'<button class="link" data-end-prev>← Revenir</button>':'')+(endingStep<2?'<button class="continue" data-next>'+esc(ep.cta)+' →</button>':'<button class="continue" data-restart>Revoir le parcours ↶</button><button class="link" data-sources>Toutes les sources +</button><button class="link" data-about>À propos du projet +</button>')+'</div></div></div>'}
 function setEnding(n){if(n<0||n>2)return;endingStep=n;phraseStep=0;render(true);cue('turn')}
 function turnPhrase(){phraseStep=(phraseStep+1)%phrasePairs.length;const pair=phrasePairs[phraseStep];$('.phrase-old').textContent='« '+pair[0]+' »';$('.phrase-new').textContent='« '+pair[1]+' »';$('[data-turn-phrase]').textContent='Une autre façon de dire ('+(phraseStep+1)+' / 3) +';cue('reveal')}
-function openingDone(){if(!openingActive)return;openingActive=false;clearTimeout(openingTimer);const screen=$('#opening');screen.hidden=true;screen.classList.remove('initial-opening');screen.querySelector('.opening-subject')?.remove();app.inert=false;$('#title')?.focus({preventScroll:true})}
+function openingDone(){if(!openingActive)return;openingActive=false;clearTimeout(openingTimer);const screen=$('#opening');screen.hidden=true;screen.classList.remove('initial-opening','initial-ink','initial-reveal');screen.querySelector('.opening-subject')?.remove();app.inert=false;$('#title')?.focus({preventScroll:true})}
 function openSequence(){if(page!==0||motion||matchMedia('(prefers-reduced-motion: reduce)').matches)return;openingActive=true;app.inert=true;const screen=$('#opening');screen.classList.add('initial-opening');screen.hidden=false;$('#skip-opening').focus();openingTimer=setTimeout(showOpeningSubject,3500)}
 function showOpeningSubject(){
  if(!openingActive)return;
  const screen=$('#opening'),subject=document.createElement('p');
- subject.className='opening-subject';subject.setAttribute('role','status');
- subject.append(document.createTextNode('Un webdocumentaire sur les '));
- ['stéréotypes','de','genre'].forEach((word,index)=>{
-  if(index)subject.append(document.createTextNode(' '));
-  const span=document.createElement('span');span.className='subject-word';span.textContent=word;span.style.setProperty('--subject-index',index);subject.append(span);
- });
- screen.append(subject);
+ subject.className='opening-subject';subject.setAttribute('role','status');subject.setAttribute('aria-label','un webdocumentaire sur les stéréotypes de genre');
+ let index=0;
+ [['un','webdocumentaire'],['sur','les'],['stéréotypes','de','genre']].forEach((words,lineIndex)=>{
+  const line=document.createElement('span');line.className='subject-line';line.setAttribute('aria-hidden','true');
+  line.style.setProperty('--line-index',lineIndex);line.style.setProperty('--line-skew',[-2,3,-2][lineIndex]);line.style.setProperty('--line-y',[.025,-.03,.045][lineIndex]);
+  words.forEach((word,wordIndex)=>{
+   if(wordIndex)line.append(document.createTextNode(' '));
+   const span=document.createElement('span');span.className='subject-word';
+   Array.from(word).forEach(ch=>{
+    const letter=document.createElement('span');letter.className='subject-letter';letter.textContent=ch;
+    letter.style.setProperty('--letter-index',index);
+    letter.style.setProperty('--dx',(.042*Math.sin(index*1.73)).toFixed(4));
+    letter.style.setProperty('--dy',(.075+.085*Math.sin(index*.64)).toFixed(4));
+    letter.style.setProperty('--rot',(2.4*Math.sin(index*1.31)).toFixed(3));
+    letter.style.setProperty('--stretch',(1.03+.09*Math.sin(index*.88)).toFixed(4));
+    span.append(letter);index++;
+   });line.append(span);
+  });subject.append(line);
+ });screen.append(subject);
  openingTimer=setTimeout(()=>{
   if(!openingActive)return;
-  subject.classList.add('is-dissolving');
+  subject.classList.add('is-unsettling');
   openingTimer=setTimeout(()=>{
    if(!openingActive)return;
-   subject.classList.add('is-leaving');
-   openingTimer=setTimeout(openingDone,650);
-  },1300);
- },2800);
+   subject.classList.add('is-expanding');screen.classList.add('initial-ink');
+   openingTimer=setTimeout(()=>{
+    if(!openingActive)return;
+    screen.classList.add('initial-reveal');
+    openingTimer=setTimeout(openingDone,550);
+   },2050);
+  },1950);
+ },2100);
 }
 
 
