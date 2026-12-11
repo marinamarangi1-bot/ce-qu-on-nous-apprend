@@ -3,13 +3,13 @@ window.SoundDesign=(()=>{
  'use strict';
  const key='ce-qu-on-nous-apprend:ambiance:v1';
  const FILE=new URL('assets/audio/ambiance.mp3',document.baseURI).href;
- const LEVEL={opening:.50,chapter:.25,ending:[.16,.075,0]};
+ const LEVEL={opening:.50,chapter:.25,ending:[.16,.075,.075]};
  const preference=()=>{try{return localStorage.getItem(key)!=='off'}catch(_){return true}};
  let enabled=preference(),phase='chapter',index=0,endingStep=0;
  let media=false,hidden=document.hidden,frame=0,lastTarget=null,pending=null,openingPending=false;
  const audio=document.createElement('audio');
  audio.id='ambiance-audio';audio.hidden=true;audio.preload='auto';audio.loop=true;audio.volume=.01;audio.src=FILE;document.body.appendChild(audio);
- const wanted=()=>!enabled||media||hidden?0:phase==='opening'?LEVEL.opening:index===9?LEVEL.ending[endingStep]:LEVEL.chapter;
+ const wanted=()=>!enabled||media||hidden?0:phase==='opening'?LEVEL.opening:phase==='closing'?0:index===9?LEVEL.ending[endingStep]:LEVEL.chapter;
  function fade(seconds){
   const target=wanted();
   if(target===lastTarget)return;
@@ -24,7 +24,7 @@ window.SoundDesign=(()=>{
   }
   frame=requestAnimationFrame(tick);
  }
- function fadeForPhase(){return phase==='opening'?1.5:index===9?(endingStep===2?7:4):2.5}
+ function fadeForPhase(){return phase==='opening'?1.5:phase==='closing'?15:index===9?(endingStep===2?7:4):2.5}
  function status(message){const b=document.getElementById('sound');if(b)b.title=message;}
  function unlock(){
   if(!enabled||openingPending||document.getElementById('audio-entry')?.open)return;
@@ -96,6 +96,7 @@ window.SoundDesign=(()=>{
   phase='chapter';index=i;endingStep=Number.isInteger(step)?Math.max(0,Math.min(2,step)):0;
   fade(fadeForPhase());
  }
+ function closing(){phase='closing';fade(15)}
  function setMedia(on){media=!!on;fade(media?.12:1.6)}
  document.addEventListener('click',unlock,true);
  document.addEventListener('pointerup',unlock,true);
@@ -108,7 +109,7 @@ window.SoundDesign=(()=>{
  audio.addEventListener('playing',()=>{if(!openingPending){lastTarget=null;fade(fadeForPhase())}});
  audio.addEventListener('error',()=>{pending=null;status('Fichier audio indisponible — cliquer pour réessayer');console.warn('Ambiance audio indisponible',audio.error)});
  const silent=()=>{};
- return {preference,setEnabled,unlock,opening,beginOpening,chapter,media:setMedia,isPlaying:()=>!audio.paused&&!audio.ended,
+ return {preference,setEnabled,unlock,opening,beginOpening,chapter,closing,media:setMedia,isPlaying:()=>!audio.paused&&!audio.ended,
   bridge:silent,reading:silent,wave:silent,silence:silent,signature:silent,
   voice:silent,cue:silent,hover:silent,leaveHover:silent,color:silent,
   mentalOpen:silent,mentalProgress:silent,mentalClose:silent};
